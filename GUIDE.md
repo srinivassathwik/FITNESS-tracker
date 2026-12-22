@@ -1,0 +1,149 @@
+# NadavaRa: Setup and Use Guide
+
+NadavaRa (Telugu for "walk") is a free step tracker and health coach for Android. Everything stays on your phone. There is no account, no cloud, no ads, and the app has no internet permission at all.
+
+---
+
+## Part 1. Install it on your phone (5 minutes)
+
+1. Copy `NadavaRa-arm64.apk` to your phone (18 MB, right for almost every phone made since about 2017; if Android says it is not compatible, use `NadavaRa-universal.apk`, 52 MB, which fits every phone) (USB cable, WhatsApp to yourself, Google Drive, or email).
+2. On the phone, open the file from Files or Downloads.
+3. Android will say "For your security, your phone isn't allowed to install unknown apps from this source." Tap **Settings**, switch on **Allow from this source**, then go back.
+4. Tap **Install**. If Play Protect says "Unknown developer" or "App not scanned", tap **More details**, then **Install anyway**. This message appears for every app that does not come from the Play Store. The app is signed with your own key, and you can check that the app has no internet permission (see Part 7).
+5. Tap **Open**.
+
+Requirements: Android 9 or newer, and a phone with a hardware step counter (most phones made after 2015 have one). If your phone has none, the app tells you so and still gives you GPS workouts and the coach.
+
+## Part 2. First run
+
+1. **Welcome**: three promises (data stays on the phone, you control counting, works offline). Tap **Get started**.
+2. **About you**: first name, sex, date of birth, height, weight, goal (lose / maintain / gain), food choice (veg / egg / non-veg), and optional health notes. These numbers are used only on your phone to fit your distance, calories and food plan to your body. The health notes matter: if you tick pregnancy, a long-term condition or an eating-disorder history, the coach will not give you a calorie target and will ask you to see a doctor or dietitian.
+3. **Daily step goal**: the app suggests 8,000. Research shows most of the benefit is already there at about 7,000 steps, so lower or higher is your choice.
+4. **Turn on step counting**: Android shows a short pop-up asking to allow physical activity and notifications. Tap **Allow**. You can also tap **Not now** and turn it on later from the Today screen.
+
+## Part 3. Using the app
+
+### Today
+- **The switch at the top** turns step counting on or off. You never need to open Android Settings. Off means the phone is not counting and uses no extra battery. Steps taken while it is off are never added later.
+- **The ring** shows steps against your goal, with distance (km), calories (kcal) and active minutes under it.
+- **The tip about background apps**: some phones (Xiaomi, Oppo, Vivo, Samsung and others) stop apps in the background. Tap the tip and allow NadavaRa to keep running.
+- **Last 7 days** bar chart with your goal line. Tap a bar to see that day.
+- **Accuracy**: shows how closely your phone's count matched your own count when you last checked (see below).
+
+### Trends
+7 days, 30 days or a year of steps as a bar chart, with average, best day, total, days you reached the goal, and plain-language notes such as "Friday is your most active day".
+
+### Workout
+Pick Walk, Run, Hike or Cycle and tap **Start**. Recording continues with the screen off (a notification "NadavaRa is recording your workout" shows while it runs), so you can lock the phone and put it in your pocket. Stop it from the app when you finish. NadavaRa records time, distance, pace, calories and your route using GPS. It works without internet and the route is drawn on the phone. Ignore GPS readings that are poor or jump unrealistically (the app does this for you). Every workout is saved in History; tap one to see the route and delete it.
+
+### Sleep
+Add when you went to bed and woke up. The phone cannot measure sleep by itself, so you enter it. You get a 7-night chart and a **readiness score** (60% sleep, 40% yesterday's activity).
+
+### Coach
+- **Your daily plan**: calories, protein and water for your body, with your BMI. It uses the Mifflin-St Jeor equation, activity from your average steps, Asian BMI cut-offs (23 and 25), and a calorie floor of 1,200 (women) or 1,500 (men). Targets are never given if a safety rule applies (under 18, pregnancy or breastfeeding, a long-term condition, an eating-disorder history, or underweight with a weight-loss goal).
+- **Ask**: tap a question, or type your own. Answers come only from the built-in library and your own numbers. If the library has no answer, the coach says so instead of guessing.
+- **Learn**: 12 short articles, each listing its sources.
+- Food values are **approximate typical values per 100 g**. Packaged food labels are more exact.
+- The coach gives general information. It is not a doctor.
+
+### Settings
+- Step counting switch, accuracy check, keep-running permission.
+- Daily goal (the app suggests a goal after 7 days of data).
+- Edit your profile.
+- Look: Auto, Light or Dark.
+- Your data: **export to CSV** (share it anywhere) and **delete all my data**.
+
+## Part 4. Check your accuracy (one time, 1 minute)
+
+Settings, then **Check accuracy**. Measure out a known distance (20 m by default, adjustable from 10 to 100 m) with a tape or by pacing it on a straight path. Hold the phone the way you normally carry it, tap **Start walking**, walk the distance at your normal pace, and tap stop. The app counts your steps with its own motion detector, compares that with the phone's hardware step counter, works out your stride length for distance, and shows a confidence level (High if the two agree within 10%, Medium within 25%). Do it once in normal shoes. Repeat if you change how you carry the phone.
+
+## Part 5. Phone test checklist (please do these and tell me anything that fails)
+
+I tested the logic, screens and build on a computer. Real walking and background behaviour can only be proven on a real phone, so please try these:
+
+| # | Test | Expected |
+|---|------|----------|
+| 1 | Install, open, finish onboarding | Today screen shows the ring at 0 |
+| 2 | Switch counting on and allow the pop-ups | A notification "Counting steps" appears |
+| 3 | Walk 100 steps, count them, open the app | Steps within about 10% of your count |
+| 4 | Lock the screen, put the phone in a pocket, walk 5 minutes | Steps keep rising when you open the app |
+| 5 | Swipe the app away from recent apps, walk 100 steps | Counting continues |
+| 6 | Switch counting off, walk 100 steps, switch on | Those 100 steps are **not** added |
+| 7 | Restart the phone, wait 2 minutes, open the app | Counting resumes; no extra or lost steps |
+| 8 | Wait past midnight (or check next morning) | Steps are split between the two days |
+| 9 | Deny permission, then try again | A clear message, never a crash |
+| 10 | Record a 5-minute GPS walk outside with the screen locked | A recording notification shows; distance and route look right with no gaps |
+| 11 | Switch to Dark in Settings | All screens readable |
+| 12 | Settings, then Export CSV | File opens in a share sheet |
+| 13 | Airplane mode on | Everything still works |
+| 14 | Battery check after a day | Look at Android battery usage; NadavaRa should be low |
+
+If a test fails, note the phone model, Android version and what happened.
+
+## Part 6. If counting stops in the background
+
+Some phone makers kill background apps. Fix once:
+1. In NadavaRa, tap the background tip and allow "unrestricted"/"don't optimise".
+2. Settings, Apps, NadavaRa, Battery, set to **Unrestricted** (Xiaomi: "No restrictions", plus Autostart on).
+3. Lock the app in recents (long-press the app card, tap the lock).
+See dontkillmyapp.com for your brand.
+
+## Part 7. Privacy, in plain words
+
+- All data lives in a database on your phone. Nothing is sent anywhere.
+- The app has **no internet permission**. You can confirm this: Settings, Apps, NadavaRa, Permissions shows only Physical activity, Notifications and Location (Location is used only while a workout is recording).
+- Android cloud backup and phone-to-phone transfer are switched off for this app, so your data does not leave even through those.
+- **The catch**: uninstalling the app deletes your data. Export a CSV first if you want to keep it.
+
+## Part 8. What it does not do (v1)
+
+Honest limits, so there are no surprises:
+- No Health Connect or Google Fit sync.
+- No hourly heat-map and no "you have been sitting" alerts.
+- No timed pause (counting is on or off).
+- No friends, challenges or social features.
+- No map background: your route is drawn as a line, offline.
+- Sleep is entered by hand.
+- The coach is rule-based, not an AI chat. It answers only what is in its library.
+- Step counts from any phone can differ by a few percent; the accuracy check tells you yours.
+
+## Part 9. Build it yourself on a laptop (optional)
+
+You do not need this to use the app; it is for rebuilding or changing it.
+
+1. Install Flutter 3.50 (flutter.dev) and Android Studio (for the Android SDK, platform 36).
+2. Open a terminal in the project folder (`fit`).
+3. `flutter pub get`
+4. `flutter analyze lib test` (expect "No issues found")
+5. `flutter test` (expect all tests passed, 199 of them)
+6. `flutter build apk --release`. The APK is in `build/app/outputs/flutter-apk/app-release.apk`.
+
+Signing: the file `android/key.properties` and the key file `android/app/nadavara-release.jks` sign your app. If maven.org is slow or blocked, add a Maven mirror in `~/.gradle/init.d`.
+
+### The signing key (very important)
+- **Back up `nadavara-release.jks` and `key.properties` to two safe places** (a pen drive and your email to yourself, for example).
+- **Never share them or put them on the internet.** Anyone who has them can publish fake updates that Android will accept as yours.
+- **If you lose them**, you can still build, but phones with the old app must uninstall it (losing their data) before installing a new version.
+
+## Part 10. Share the app for free
+
+You can host the download page at no cost:
+1. Create a free GitHub account and a **new public repository** (for example `nadavara-app`). Keep the source code in a separate private repo if you want it private.
+2. Create a **Release** and attach `NadavaRa-arm64.apk` and `NadavaRa-universal.apk`. GitHub hosts files up to 2 GB free.
+3. Turn on **GitHub Pages** for the repo and add a one-page `index.html` with a Download button linking to the release file.
+4. Tell people: download, tap, allow "Install unknown apps" for that source.
+
+Android developer verification: Google is rolling out a rule that apps installed outside the Play Store must come from a verified developer (starting in a few countries on 30 Sep 2026, worldwide in 2027). A free limited account for small groups (up to 20 devices) exists, and a full account costs a one-time US$25. Installing with a USB cable (ADB) is exempt. For you and your own friends, this changes little today; check Google's page before sharing widely.
+
+## Part 11. Sources used by the coach
+
+- Ding et al., Lancet Public Health 2025: about 7,000 steps a day, benefit grows from 2,000 to 5,000-7,000.
+- Paluch et al. 2022: risk falls up to 6,000-8,000 steps (age 60+) and 8,000-10,000 (younger adults).
+- ICMR-NIN Dietary Guidelines for Indians 2024: added salt at most 5 g/day, limit high-fat, sugar and salt foods, avoid protein powders.
+- WHO 2020 physical activity guidelines: 150-300 minutes a week.
+- WHO: free sugars below 10% of energy.
+- AASM/SRS: 7 or more hours of sleep for adults.
+- WHO 2004 Lancet expert consultation: BMI cut-offs for Asians.
+- Mifflin et al. 1990: resting energy equation.
+- Compendium of Physical Activities: MET values for walking, running, hiking and cycling.
+- Food values: approximate typical values per 100 g.

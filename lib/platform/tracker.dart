@@ -1,0 +1,200 @@
+/// Talks to the Android side (step service, permissions, sensors, GPS).
+/// [FakeTracker] replaces it in tests.
+library;
+
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+
+import '../domain/step_log.dart';
+import '../domain/workout.dart';
+
+enum Perm { granted, denied, blocked }
+
+class AccelSample {
+  const AccelSample(this.t, this.x, this.y, this.z);
+  final double t, x, y, z;
+}
+
+class TrackerError implements Exception {
+  TrackerError(this.code, this.message);
+  final String code;
+  final String message;
+  @override
+  String toString() => message;
+}
+
+abstract class Tracker {
+  Future<bool> hasStepSensor();
+  Future<bool> hasAccelerometer();
+  Future<bool> isTracking();
+  Future<void> startTracking();
+  Future<void> stopTracking();
+  Future<Perm> permission(String name); // activity, notifications, location
+  Future<Perm> requestPermission(String name);
+  Future<List<Snapshot>> readSnapshots();
+  Future<void> clearSnapshots(int upToMs);
+  Future<int?> currentCounter();
+  Future<void> openAppSettings();
+  Future<bool> batteryUnrestricted();
+  Future<void> requestBatteryUnrestricted();
+  Future<void> shareFile(String name, String text);
+  Stream<AccelSample> accelerometer();
+  Stream<GpsPoint> gps();
+}
+
+class AndroidTracker implements Tracker {
+  static const _m = MethodChannel('app.nadavara/tracker');
+  static const _accel = EventChannel('app.nadavara/accel');
+  static const _gps = EventChannel('app.nadavara/gps');
+
+  Future<T> _call<T>(String method, [Map<String, Object?>? args, T? fallback]) async {
+    try {
+      final r = await _m.invokeMethod<T>(method, args);
+      return r ?? (fallback as T);
+    } on PlatformException catch (e) {
+      throw TrackerError(e.code, e.message ?? 'Something went wrong.');
+    } on MissingPluginException {
+      throw TrackerError('unsupported', 'This feature is only available on Android.');
+    }
+  }
+
+  Perm _perm(String s) => switch (s) {
+        'granted' => Perm.granted,
+        'blocked' => Perm.blocked,
+        _ => Perm.denied,
+      };
+
+  @override
+  Future<bool> hasStepSensor() => _call<bool>('hasStepSensor', null, false);
+  @override
+  Future<bool> hasAccelerometer() => _call<bool>('hasAccelerometer', null, false);
+  @override
+  Future<bool> isTracking() => _call<bool>('isTracking', null, false);
+  @override
+  Future<void> startTracking() => _call<bool>('startTracking');
+  @override
+  Future<void> stopTracking() => _call<bool>('stopTracking');
+  @override
+  Future<Perm> permission(String name) async =>
+      _perm(await _call<String>('permissionStatus', {'name': name}, 'denied'));
+  @override
+  Future<Perm> requestPermission(String name) async =>
+      _perm(await _call<String>('requestPermission', {'name': name}, 'denied'));
+
+  @override
+  Future<List<Snapshot>> readSnapshots() async {
+    final raw = await _call<List<Object?>>('readSnapshots', null, <Object?>[]);
+    final out = <Snapshot>[];
+    for (final e in raw) {
+      if (e is List && e.length == 2 && e[0] is num && e[1] is num) {
+        out.add(Snapshot((e[0] as num).toInt(), (e[1] as num).toInt()));
+      }
+    }
+    return out;
+  }
+
+  @override
+  Future<void> clearSnapshots(int upToMs) =>
+      _call<bool>('clearSnapshots', {'upToMs': upToMs});
+  @override
+  Future<int?> currentCounter() async {
+    try {
+      final r = await _m.invokeMethod<num>('currentCounter');
+      return r?.toInt();
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> openAppSettings() => _call<bool>('openAppSettings');
+  @override
+  Future<bool> batteryUnrestricted() => _call<bool>('batteryUnrestricted', null, false);
+  @override
+  Future<void> requestBatteryUnrestricted() => _call<bool>('requestBatteryUnrestricted');
+  @override
+  Future<void> shareFile(String name, String text) =>
+      _call<bool>('shareFile', {'name': name, 'text': text});
+
+  @override
+  Stream<AccelSample> accelerometer() => _accel.receiveBroadcastStream().map((e) {
+        final l = (e as List).cast<num>();
+        return AccelSample(l[0].toDouble(), l[1].toDouble(), l[2].toDouble(), l[3].toDouble());
+      }).handleError((Object e) {
+        throw e is PlatformException ? TrackerError(e.code, e.message ?? 'Sensor error') : e;
+      });
+
+  @override
+  Stream<GpsPoint> gps() => _gps.receiveBroadcastStream().map((e) {
+        final l = (e as List).cast<num>();
+        return GpsPoint(l[0].toDouble(), l[1].toDouble(), l[2].toDouble(), l[3].toInt());
+      }).handleError((Object e) {
+        throw e is PlatformException ? TrackerError(e.code, e.message ?? 'GPS error') : e;
+      });
+}
+
+/// In-memory stand-in used by tests.
+class FakeTracker implements Tracker {
+  bool stepSensor = true;
+  bool accelerometerPresent = true;
+  bool tracking = false;
+  Map<String, Perm> perms = {
+    'activity': Perm.denied,
+    'notifications': Perm.denied,
+    'location': Perm.denied,
+  };
+  Perm nextRequestResult = Perm.granted;
+  List<Snapshot> snaps = [];
+  int? counter = 1000;
+  bool battery = false;
+  String? shared;
+  bool failStart = false;
+  final accelCtl = StreamController<AccelSample>.broadcast();
+  final gpsCtl = StreamController<GpsPoint>.broadcast();
+  int openSettingsCalls = 0;
+
+  @override
+  Future<bool> hasStepSensor() async => stepSensor;
+  @override
+  Future<bool> hasAccelerometer() async => accelerometerPresent;
+  @override
+  Future<bool> isTracking() async => tracking;
+  @override
+  Future<void> startTracking() async {
+    if (failStart) throw TrackerError('start_failed', 'Could not start.');
+    tracking = true;
+  }
+
+  @override
+  Future<void> stopTracking() async => tracking = false;
+  @override
+  Future<Perm> permission(String name) async => perms[name] ?? Perm.granted;
+  @override
+  Future<Perm> requestPermission(String name) async {
+    perms[name] = nextRequestResult;
+    return nextRequestResult;
+  }
+
+  @override
+  Future<List<Snapshot>> readSnapshots() async => [...snaps];
+  @override
+  Future<void> clearSnapshots(int upToMs) async =>
+      snaps = snaps.where((s) => s.tMs > upToMs).toList();
+  @override
+  Future<int?> currentCounter() async => counter;
+  @override
+  Future<void> openAppSettings() async => openSettingsCalls++;
+  @override
+  Future<bool> batteryUnrestricted() async => battery;
+  @override
+  Future<void> requestBatteryUnrestricted() async => battery = true;
+  @override
+  Future<void> shareFile(String name, String text) async => shared = '$name\n$text';
+  @override
+  Stream<AccelSample> accelerometer() => accelCtl.stream;
+  @override
+  Stream<GpsPoint> gps() => gpsCtl.stream;
+}
