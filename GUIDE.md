@@ -12,6 +12,8 @@ NadavaRa (Telugu for "walk") is a free step tracker and health coach for Android
 4. Tap **Install**. If Play Protect says "Unknown developer" or "App not scanned", tap **More details**, then **Install anyway**. This message appears for every app that does not come from the Play Store. The app is signed with your own key, and you can check that the app has no internet permission (see Part 7).
 5. Tap **Open**.
 
+**Updating from an older version:** install the new file over the old one, do not uninstall first (uninstalling deletes your data). Use the same kind of file as before: arm64 over arm64, or universal over universal.
+
 Requirements: Android 9 or newer, and a phone with a hardware step counter (most phones made after 2015 have one). If your phone has none, the app tells you so and still gives you GPS workouts and the coach.
 
 ## Part 2. First run
@@ -37,17 +39,25 @@ Requirements: Android 9 or newer, and a phone with a hardware step counter (most
 Pick Walk, Run, Hike or Cycle and tap **Start**. Recording continues with the screen off (a notification "NadavaRa is recording your workout" shows while it runs), so you can lock the phone and put it in your pocket. Stop it from the app when you finish. NadavaRa records time, distance, pace, calories and your route using GPS. It works without internet and the route is drawn on the phone. Ignore GPS readings that are poor or jump unrealistically (the app does this for you). Every workout is saved in History; tap one to see the route and delete it.
 
 ### Sleep
-Add when you went to bed and woke up. The phone cannot measure sleep by itself, so you enter it. You get a 7-night chart and a **readiness score** (60% sleep, 40% yesterday's activity).
+Two ways to log a night:
+- **Suggested:** if the app can guess when you slept, a card appears here: "Looks like you slept 11:00 pm to 6:30 am". Tap **Save this**, **Change** or **Not right**. Nothing is saved until you tap.
+- **By hand:** tap **Log last night** and pick the times.
+
+How the guess works: it looks for 3 to 12 quiet hours with the screen off and no steps, starting after 6 pm and ending before about 2 pm. Motion and light sensors can help if you switch them on. Step counting and the Screen on/off switch must both be on all night. It is an estimate: it cannot tell sleep from lying still without touching your phone, and it cannot see sleep stages.
+
+You get a 7-night chart and a **readiness score** (60% sleep, 40% yesterday's activity).
 
 ### Coach
 - **Your daily plan**: calories, protein and water for your body, with your BMI. It uses the Mifflin-St Jeor equation, activity from your average steps, Asian BMI cut-offs (23 and 25), and a calorie floor of 1,200 (women) or 1,500 (men). Targets are never given if a safety rule applies (under 18, pregnancy or breastfeeding, a long-term condition, an eating-disorder history, or underweight with a weight-loss goal).
-- **Ask**: tap a question, or type your own. Answers come only from the built-in library and your own numbers. If the library has no answer, the coach says so instead of guessing.
-- **Learn**: 12 short articles, each listing its sources.
+- **Ask**: tap a question, or type your own in the box at the bottom. The screen moves to your answer by itself. You can also ask about foods, for example "protein in paneer" or "calories in roti". Answers come only from the built-in library and your own numbers. If the library has no answer, the coach says so instead of guessing.
+- **Learn**: 16 short articles and a table of 64 foods, each listing its sources.
 - Food values are **approximate typical values per 100 g**. Packaged food labels are more exact.
 - The coach gives general information. It is not a doctor.
 
 ### Settings
 - Step counting switch, accuracy check, keep-running permission.
+- **Sensors and battery**: what each sensor is for, a switch for each one, a chart of the last 7 days, and a ranking of which sensor uses the most.
+- **Safety and how it works**: the safety note and common questions.
 - Daily goal (the app suggests a goal after 7 days of data).
 - Edit your profile.
 - Look: Auto, Light or Dark.
@@ -76,7 +86,13 @@ I tested the logic, screens and build on a computer. Real walking and background
 | 11 | Switch to Dark in Settings | All screens readable |
 | 12 | Settings, then Export CSV | File opens in a share sheet |
 | 13 | Airplane mode on | Everything still works |
-| 14 | Battery check after a day | Look at Android battery usage; NadavaRa should be low |
+| 14 | Leave step counting on overnight with the phone beside you. Next morning use the phone for 2 minutes, then open Sleep | A card suggests times close to your real ones. Nothing is saved until you tap |
+| 15 | Switch Motion on for one night, off the next | Suggestions still work both nights |
+| 16 | Settings, then Sensors and battery, after a day | Each sensor shows hours and an estimate; the ranking chart is filled in |
+| 17 | Switch GPS off, record a 2-minute workout | No location pop-up; time and steps are saved, no route |
+| 18 | Coach: type a question on the phone keyboard | The answer is on screen at once, no scrolling |
+| 19 | Install this version over the old one | Your old steps and workouts are still there |
+| 20 | Battery check after a day | Look at Android battery usage; NadavaRa should be low |
 
 If a test fails, note the phone model, Android version and what happened.
 
@@ -103,7 +119,8 @@ Honest limits, so there are no surprises:
 - No timed pause (counting is on or off).
 - No friends, challenges or social features.
 - No map background: your route is drawn as a line, offline.
-- Sleep is entered by hand.
+- Sleep times are suggested or entered by hand. No sleep stages, no snoring, no afternoon naps.
+- Battery use per sensor is an estimate. Android does not tell apps the exact figure.
 - The coach is rule-based, not an AI chat. It answers only what is in its library.
 - Step counts from any phone can differ by a few percent; the accuracy check tells you yours.
 
@@ -115,13 +132,13 @@ You do not need this to use the app; it is for rebuilding or changing it.
 2. Open a terminal in the project folder (`fit`).
 3. `flutter pub get`
 4. `flutter analyze lib test` (expect "No issues found")
-5. `flutter test` (expect all tests passed, 199 of them)
+5. `flutter test` (expect all tests passed, 300 of them). For the Android service: `cd android`, then `gradlew :app:testDebugUnitTest` (13 tests)
 6. `flutter build apk --release`. The APK is in `build/app/outputs/flutter-apk/app-release.apk`.
 
 Signing: the file `android/key.properties` and the key file `android/app/nadavara-release.jks` sign your app. If maven.org is slow or blocked, add a Maven mirror in `~/.gradle/init.d`.
 
 ### The signing key (very important)
-- **Back up `nadavara-release.jks` and `key.properties` to two safe places** (a pen drive and your email to yourself, for example).
+- **Back up `nadavara-release.jks` and `key.properties` to two safe places** (two pen drives, for example).
 - **Never share them or put them on the internet.** Anyone who has them can publish fake updates that Android will accept as yours.
 - **If you lose them**, you can still build, but phones with the old app must uninstall it (losing their data) before installing a new version.
 

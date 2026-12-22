@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/controller.dart';
 import '../data/db.dart';
+import '../domain/health.dart';
 import '../domain/workout.dart';
 import '../platform/tracker.dart';
 import 'common.dart';
@@ -29,6 +30,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
   int? startCounter;
   String? error;
   bool gotFix = false;
+  bool starting = false; // ignores a second tap while permissions are checked
+  bool useGps = true; // fixed when a workout starts
 
   @override
   void dispose() {
@@ -38,7 +41,19 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
   }
 
   Future<void> _start() async {
+    if (starting || running) return;
+    starting = true;
+    try {
+      await _begin();
+    } finally {
+      starting = false;
+    }
+  }
+
+  Future<void> _begin() async {
     setState(() => error = null);
+    useGps = c.sense['gps'] ?? true;
+    if (!useGps) return _startWithoutGps();
     var perm = await c.tracker.permission('location');
     if (perm != Perm.granted) perm = await c.tracker.requestPermission('location');
     if (!mounted) return;
@@ -55,6 +70,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     elapsed = 0;
     gotFix = false;
     startCounter = await c.tracker.currentCounter();
+    c.setGpsRecording(true);
     sub = c.tracker.gps().listen(
       (pt) {
         final used = wt!.add(pt);
@@ -80,7 +96,25 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     setState(() => running = true);
   }
 
+  /// GPS is switched off in Settings: time and steps only, no location is used.
+  Future<void> _startWithoutGps() async {
+    if (await c.tracker.permission('activity') != Perm.granted) {
+      await c.tracker.requestPermission('activity'); // needed to read the step counter
+    }
+    startCounter = await c.tracker.currentCounter();
+    if (!mounted) return;
+    wt = WorkoutTracker(type);
+    startMs = DateTime.now().millisecondsSinceEpoch;
+    elapsed = 0;
+    gotFix = false;
+    timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => elapsed = (DateTime.now().millisecondsSinceEpoch - startMs) ~/ 1000);
+    });
+    setState(() => running = true);
+  }
+
   void _stopStreams() {
+    c.setGpsRecording(false);
     sub?.cancel();
     sub = null;
     timer?.cancel();
@@ -92,7 +126,11 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     final w = wt!;
     final dur = (DateTime.now().millisecondsSinceEpoch - startMs) ~/ 1000;
     setState(() => running = false);
-    if (w.distanceM < 20 || dur < 30) {
+    if (!useGps && dur < 30) {
+      setState(() => error = 'That workout was too short to save (under 30 seconds).');
+      return;
+    }
+    if (useGps && (w.distanceM < 20 || dur < 30)) {
       setState(() => error = 'That workout was too short to save (under 20 m or 30 seconds).');
       return;
     }
@@ -100,12 +138,16 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     final end = await c.tracker.currentCounter();
     if (end != null && startCounter != null && end >= startCounter!) steps = end - startCounter!;
     final prof = c.profile;
+    // Without GPS the distance comes from steps, which makes no sense on a bicycle.
+    final distanceM = useGps
+        ? w.distanceM
+        : (prof == null || type.id == 'cycle' ? 0.0 : distanceKm(steps, prof) * 1000);
     final kcal = prof == null ? 0.0 : workoutKcal(type: type, weightKg: prof.weightKg, durationS: dur);
     await c.addWorkout(WorkoutRecord(
       startMs: startMs,
       endMs: startMs + dur * 1000,
       type: type.id,
-      distanceM: w.distanceM,
+      distanceM: distanceM,
       steps: steps,
       kcal: kcal,
       route: w.route,
@@ -144,8 +186,16 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
             child: Column(children: [
               Text(formatDuration(elapsed),
                   style: TextStyle(fontSize: 56, fontWeight: FontWeight.w800, letterSpacing: -1.5, color: p.text)),
-              Text(running ? (gotFix ? 'Recording ${type.label.toLowerCase()}' : 'Waiting for GPS. Go outside for a clear sky.') : 'Ready',
+              Text(running ? (gotFix || !useGps ? 'Recording ${type.label.toLowerCase()}' : 'Waiting for GPS. Go outside for a clear sky.') : 'Ready',
                   style: TextStyle(color: p.muted)),
+              if (!(running ? useGps : (c.sense['gps'] ?? true))) ...[
+                const SizedBox(height: 4),
+                Text(
+                    running && startCounter == null
+                        ? 'GPS is off and steps are not available, so only time is recorded.'
+                        : 'GPS is off in Settings. Time and steps are recorded, without a route.',
+                    textAlign: TextAlign.center, style: TextStyle(color: p.muted, fontSize: 13)),
+              ],
               const SizedBox(height: 16),
               Row(children: [
                 _M(label: 'Distance', value: ((w?.distanceM ?? 0) / 1000).toStringAsFixed(2), unit: 'km'),

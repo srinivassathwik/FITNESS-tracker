@@ -6,8 +6,10 @@ import '../data/controller.dart';
 import '../domain/insights.dart';
 import '../domain/step_detector.dart';
 import '../platform/tracker.dart';
+import 'about_screen.dart';
 import 'common.dart';
 import 'profile_form.dart';
+import 'sensors_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -115,6 +117,17 @@ class SettingsScreen extends StatelessWidget {
               onSelectionChanged: (s) => c.setThemeMode(s.first),
             ),
           ),
+          _Section('Sensors'),
+          AppCard(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              leading: const Icon(Icons.sensors),
+              title: const Text('Sensors and battery'),
+              subtitle: const Text('What each sensor does, switch them on or off, see battery use'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => SensorsScreen(c: c))),
+            ),
+          ),
           _Section('Your data'),
           AppCard(
             padding: EdgeInsets.zero,
@@ -142,8 +155,19 @@ class SettingsScreen extends StatelessWidget {
           ),
           _Section('About'),
           AppCard(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              leading: const Icon(Icons.verified_user_outlined),
+              title: const Text('Safety and how it works'),
+              subtitle: const Text('Privacy, permissions, sensors and common questions'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => AboutScreen(c: c))),
+            ),
+          ),
+          const SizedBox(height: 10),
+          AppCard(
             child: Text(
-              'NadavaRa 1.0\n\n'
+              'NadavaRa 1.1\n\n'
               'All your data stays on this phone. This app has no internet permission, no account and no ads, '
               'and Android cloud backup is turned off for it. To keep a copy, use Export.\n\n'
               'NadavaRa gives general fitness and nutrition information. It is not a medical device and does not '

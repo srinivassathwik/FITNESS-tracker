@@ -5,8 +5,10 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -16,6 +18,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
+import android.os.SystemClock
 
 /**
  * Keeps the phone's built-in step counter readings saved while tracking is on.
@@ -29,10 +33,33 @@ class StepService : Service(), SensorEventListener {
     private var lastWrite = 0L
     private val handler = Handler(Looper.getMainLooper())
 
+    // ---- sleep detection signals and sensor usage (all optional, all on-phone) ----
+    private var started = false
+    private var watching = false // sleep detection has what it needs right now
+    private var lastDark: Boolean? = null
+    private var lastAcct = 0L
+    private val active = mutableSetOf<String>()
+    private var lastLogged = -1L
+    private var screenOn = false
+    private var motionOn = false
+    private var lightOn = false
+    private var mBucket = -1L
+    private var mTotal = 0
+    private var mMoving = 0
+    private var lastLightLog = 0L
+
+    private val screenCb = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            val on = i.action == Intent.ACTION_SCREEN_ON
+            Store.addSignal(this@StepService, "${System.currentTimeMillis()},${if (on) 1 else 0}")
+        }
+    }
+
     private val tick = object : Runnable {
         override fun run() {
             try { sm.flush(this@StepService) } catch (_: Exception) {}
             writeSnapshot(force = true)
+            accountUsage()
             handler.postDelayed(this, 5 * 60 * 1000L)
         }
     }
@@ -46,6 +73,12 @@ class StepService : Service(), SensorEventListener {
             return START_NOT_STICKY
         }
         sm = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        if (intent?.action == ACTION_REFRESH && started) {
+            // A sensor switch changed while counting: only the extras are re-applied.
+            try { startInForeground() } catch (_: Exception) {}
+            applySensing()
+            return START_STICKY
+        }
         try {
             startInForeground()
         } catch (_: Exception) {
@@ -57,6 +90,7 @@ class StepService : Service(), SensorEventListener {
             return START_NOT_STICKY
         }
         Store.setTrackingOn(this, true)
+        discard = false
         sensor = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
         if (sensor == null) {
             // This phone has no step counter: nothing to do.
@@ -65,10 +99,13 @@ class StepService : Service(), SensorEventListener {
             return START_NOT_STICKY
         }
         sm.unregisterListener(this)
+        motionOn = false // unregisterListener(this) above also dropped these two
+        lightOn = false
         // Let the hardware batch readings for up to one minute to save power.
         sm.registerListener(this, sensor, SensorManager.SENSOR_DELAY_NORMAL, 60_000_000)
         handler.removeCallbacks(tick)
         handler.postDelayed(tick, 5 * 60 * 1000L)
+        beginSensing()
         return START_STICKY
     }
 
@@ -103,6 +140,10 @@ class StepService : Service(), SensorEventListener {
     }
 
     override fun onSensorChanged(e: SensorEvent) {
+        when (e.sensor.type) {
+            Sensor.TYPE_ACCELEROMETER -> { onAccel(e); return }
+            Sensor.TYPE_LIGHT -> { onLight(e); return }
+        }
         latest = e.values[0].toLong()
         writeSnapshot(force = false)
     }
@@ -110,11 +151,147 @@ class StepService : Service(), SensorEventListener {
     override fun onAccuracyChanged(s: Sensor?, a: Int) {}
 
     private fun writeSnapshot(force: Boolean) {
-        if (latest < 0) return
+        if (latest < 0 || discard) return
         val now = System.currentTimeMillis()
         if (!force && now - lastWrite < 60_000L) return
         lastWrite = now
         Store.addSnapshot(this, now, latest)
+        if (lastLogged >= 0 && latest > lastLogged && watching) {
+            Store.addSignal(this, "$now,P,${latest - lastLogged}")
+        }
+        lastLogged = latest
+        accountUsage()
+    }
+
+    // ---- sleep detection and sensor usage ---------------------------------------
+
+    /** Called once per run of the service. */
+    private fun beginSensing() {
+        if (!started) {
+            started = true
+            lastAcct = System.currentTimeMillis()
+        }
+        applySensing()
+    }
+
+    /**
+     * Marks the time between stopWatching and startWatching as "not watched", so hours
+     * with sleep detection (or its screen signal) switched off never look like sleep.
+     */
+    private fun startWatching() {
+        if (watching) return
+        watching = true
+        val now = System.currentTimeMillis()
+        // A start that does not follow a clean stop means the app was killed or the
+        // phone restarted: that time is also "not watched".
+        val last = Store.lastSignal(this)
+        Store.addSignal(this, if (last != null && last.second != "E") "$now,S,1,${last.first}" else "$now,S,0")
+    }
+
+    private fun stopWatching() {
+        if (!watching) return
+        flushMotion()
+        watching = false
+        Store.addSignal(this, "${System.currentTimeMillis()},E")
+    }
+
+    /** Starts or stops the screen, motion and light logging to match the switches. */
+    private fun applySensing() {
+        accountUsage() // close out the time spent with the previous set
+        // Without the screen signal a night cannot be judged, so nothing else runs either.
+        val wantScreen = Store.getSense(this, "sleep") && Store.getSense(this, "screen")
+        val wantMotion = wantScreen && Store.getSense(this, "motion")
+        val wantLight = wantScreen && Store.getSense(this, "light")
+        if (wantScreen) startWatching() else stopWatching()
+
+        if (wantScreen && !screenOn) {
+            try {
+                val f = IntentFilter().apply {
+                    addAction(Intent.ACTION_SCREEN_ON)
+                    addAction(Intent.ACTION_SCREEN_OFF)
+                }
+                if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenCb, f, Context.RECEIVER_NOT_EXPORTED)
+                else registerReceiver(screenCb, f)
+                screenOn = true
+                val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                Store.addSignal(this, "${System.currentTimeMillis()},${if (pm.isInteractive) 1 else 0}")
+            } catch (_: Exception) { screenOn = false }
+        } else if (!wantScreen && screenOn) {
+            try { unregisterReceiver(screenCb) } catch (_: Exception) {}
+            screenOn = false
+        }
+
+        if (wantMotion && !motionOn) {
+            val s = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER, true)
+                ?: sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+            if (s != null) {
+                // Readings are collected by the sensor chip and handed over every 5 minutes.
+                motionOn = sm.registerListener(this, s, SensorManager.SENSOR_DELAY_NORMAL, 300_000_000)
+            }
+        } else if (!wantMotion && motionOn) {
+            flushMotion()
+            try {
+                sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER, true)?.let { sm.unregisterListener(this, it) }
+                sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { sm.unregisterListener(this, it) }
+            } catch (_: Exception) {}
+            motionOn = false
+        }
+
+        if (wantLight && !lightOn) {
+            val s = sm.getDefaultSensor(Sensor.TYPE_LIGHT)
+            if (s != null) lightOn = sm.registerListener(this, s, SensorManager.SENSOR_DELAY_NORMAL, 300_000_000)
+        } else if (!wantLight && lightOn) {
+            try { sm.getDefaultSensor(Sensor.TYPE_LIGHT)?.let { sm.unregisterListener(this, it) } } catch (_: Exception) {}
+            lightOn = false
+        }
+
+        active.clear()
+        active.add("steps")
+        if (screenOn) active.add("screen")
+        if (motionOn) active.add("motion")
+        if (lightOn) active.add("light")
+    }
+
+    /** Adds the time since the last call to every sensor that is currently on. */
+    private fun accountUsage() {
+        val now = System.currentTimeMillis()
+        if (lastAcct == 0L || discard) { lastAcct = now; return }
+        for (n in active) Store.addUsageSpan(this, n, lastAcct, now)
+        lastAcct = now
+    }
+
+    /** Wall-clock time of a (possibly batched) sensor event. */
+    private fun wallOf(e: SensorEvent): Long =
+        System.currentTimeMillis() - (SystemClock.elapsedRealtimeNanos() - e.timestamp) / 1_000_000L
+
+    /** Share of each 5 minute slot in which the phone was moving. */
+    private fun onAccel(e: SensorEvent) {
+        val bucket = wallOf(e) / BUCKET_MS
+        if (bucket != mBucket) { flushMotion(); mBucket = bucket }
+        val x = e.values[0]; val y = e.values[1]; val z = e.values[2]
+        val mag = Math.sqrt((x * x + y * y + z * z).toDouble())
+        mTotal++
+        if (Math.abs(mag - 9.81) > 0.6) mMoving++
+    }
+
+    private fun flushMotion() {
+        if (mBucket >= 0 && mTotal > 0 && watching && !discard) {
+            Store.addSignal(this, "${mBucket * BUCKET_MS},M,${mMoving * 100 / mTotal}")
+        }
+        mTotal = 0; mMoving = 0; mBucket = -1
+    }
+
+    /** The light level is only a hint: logged every 5 minutes at most, and when it turns dark or bright. */
+    private fun onLight(e: SensorEvent) {
+        val t = wallOf(e)
+        val lux = e.values[0]
+        // The sensor only reports changes, so lights-off must never be skipped.
+        val dark = if (lux < 8f) true else if (lux > 15f) false else lastDark
+        if (watching && (t - lastLightLog >= BUCKET_MS || dark != lastDark)) {
+            lastLightLog = t
+            lastDark = dark
+            Store.addSignal(this, "$t,L,${e.values[0].toInt()}")
+        }
     }
 
     private fun stopSelfSafely() {
@@ -128,6 +305,12 @@ class StepService : Service(), SensorEventListener {
         handler.removeCallbacks(tick)
         try { sm.unregisterListener(this) } catch (_: Exception) {}
         writeSnapshot(force = true)
+        if (started) {
+            accountUsage()
+            if (screenOn) { try { unregisterReceiver(screenCb) } catch (_: Exception) {}; screenOn = false }
+            if (discard) watching = false else stopWatching() // a clean stop
+            started = false
+        }
         super.onDestroy()
     }
 
@@ -135,6 +318,20 @@ class StepService : Service(), SensorEventListener {
         const val CHANNEL = "tracking"
         const val NOTIF_ID = 1001
         const val ACTION_STOP = "app.nadavara.STOP"
+        const val ACTION_REFRESH = "app.nadavara.REFRESH"
+        const val BUCKET_MS = 5 * 60 * 1000L
+
+        /** Set by "delete all my data": a service that is still shutting down must not write again. */
+        @Volatile var discard = false
+
+        /** Tells a running service that a sensor switch changed. Does nothing when counting is off. */
+        fun refresh(c: Context) {
+            if (!Store.isTrackingOn(c)) return
+            try {
+                val i = Intent(c, StepService::class.java).setAction(ACTION_REFRESH)
+                if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i)
+            } catch (_: Exception) { /* applied the next time counting starts */ }
+        }
 
         fun start(c: Context) {
             val i = Intent(c, StepService::class.java)

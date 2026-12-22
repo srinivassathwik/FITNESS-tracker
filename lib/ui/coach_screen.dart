@@ -20,6 +20,7 @@ class _Turn {
   _Turn(this.q, this.a);
   final String q;
   final CoachReply a;
+  final key = GlobalKey(); // lets the screen move to this answer
 }
 
 class _CoachScreenState extends State<CoachScreen> with SingleTickerProviderStateMixin {
@@ -39,11 +40,25 @@ class _CoachScreenState extends State<CoachScreen> with SingleTickerProviderStat
   void _ask(String q) {
     final text = q.trim();
     if (text.isEmpty) return;
+    final turn = _Turn(text, c.ask(text));
     setState(() {
-      _turns.insert(0, _Turn(text, c.ask(text)));
+      _turns.add(turn);
       _input.clear();
     });
     FocusScope.of(context).unfocus();
+    _showTurn(turn);
+  }
+
+  /// Moves the new question to the top of the screen with its answer right below,
+  /// so nobody has to scroll to find out whether they were answered.
+  void _showTurn(_Turn turn) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = turn.key.currentContext;
+      if (!mounted || ctx == null) return;
+      final still = MediaQuery.of(context).disableAnimations;
+      Scrollable.ensureVisible(ctx,
+          duration: still ? Duration.zero : const Duration(milliseconds: 250), curve: Curves.easeOutCubic);
+    });
   }
 
   @override
@@ -66,44 +81,84 @@ class _CoachScreenState extends State<CoachScreen> with SingleTickerProviderStat
 
   Widget _ask_(Pal p) {
     final plan = c.plan;
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: [
-      if (plan == null)
-        const EmptyCard(
-            icon: Icons.person_outline,
-            title: 'Set up your profile',
-            message: 'The coach needs your height, weight and age to give answers that fit you.')
-      else
-        _PlanCard(plan: plan, c: c),
-      const SizedBox(height: 12),
-      Text('Ask a question', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: p.text)),
-      const SizedBox(height: 4),
-      Text('Answers come from the offline library and your own numbers. No internet is used.',
-          style: TextStyle(color: p.muted, fontSize: 13)),
-      const SizedBox(height: 10),
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final q in suggestedQuestions)
-          ActionChip(label: Text(q), onPressed: () => _ask(q)),
-      ]),
-      const SizedBox(height: 12),
-      Row(children: [
-        Expanded(
-          child: TextField(
-            controller: _input,
-            textInputAction: TextInputAction.send,
-            onSubmitted: _ask,
-            decoration: const InputDecoration(hintText: 'Type your question', labelText: 'Your question'),
-          ),
+    return Column(children: [
+      Expanded(
+        // Not a lazy list: every answer must exist so the screen can move to it.
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (plan == null)
+              const EmptyCard(
+                  icon: Icons.person_outline,
+                  title: 'Set up your profile',
+                  message: 'The coach needs your height, weight and age to give answers that fit you.')
+            else
+              _PlanCard(plan: plan, c: c),
+            const SizedBox(height: 16),
+            if (_turns.isEmpty) ...[
+              Text('Ask a question', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: p.text)),
+              const SizedBox(height: 4),
+              Text('Tap one below, or type your own at the bottom. '
+                  'Answers come from the offline library and your own numbers. No internet is used.',
+                  style: TextStyle(color: p.muted, fontSize: 13, height: 1.4)),
+              const SizedBox(height: 10),
+              Wrap(spacing: 8, children: [
+                for (final q in suggestedQuestions)
+                  ActionChip(label: Text(q), onPressed: () => _ask(q)),
+              ]),
+            ],
+            for (final t in _turns)
+              Semantics(key: t.key, liveRegion: t == _turns.last, child: _TurnView(turn: t)),
+          ]),
         ),
-        const SizedBox(width: 8),
-        IconButton.filled(
-          tooltip: 'Ask',
-          onPressed: () => _ask(_input.text),
-          icon: const Icon(Icons.send),
-        ),
-      ]),
-      const SizedBox(height: 12),
-      for (final t in _turns) _TurnView(turn: t),
+      ),
+      _askBar(p),
     ]);
+  }
+
+  /// Always visible at the bottom: the next suggestions and the question box.
+  Widget _askBar(Pal p) {
+    final asked = {for (final t in _turns) t.q};
+    final next = suggestedQuestions.where((q) => !asked.contains(q)).toList();
+    return Container(
+      decoration: BoxDecoration(color: p.surface, border: Border(top: BorderSide(color: p.line))),
+      padding: const EdgeInsets.fromLTRB(0, 10, 0, 10),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (_turns.isNotEmpty && next.isNotEmpty) ...[
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(children: [
+              for (final q in next)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ActionChip(label: Text(q), onPressed: () => _ask(q)),
+                ),
+            ]),
+          ),
+          const SizedBox(height: 8),
+        ],
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(children: [
+            Expanded(
+              child: TextField(
+                controller: _input,
+                textInputAction: TextInputAction.send,
+                onSubmitted: _ask,
+                decoration: const InputDecoration(hintText: 'Type your question', labelText: 'Your question'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            IconButton.filled(
+              tooltip: 'Ask',
+              onPressed: () => _ask(_input.text),
+              icon: const Icon(Icons.send),
+            ),
+          ]),
+        ),
+      ]),
+    );
   }
 
   Widget _learn(Pal p) {

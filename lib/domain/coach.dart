@@ -19,12 +19,18 @@ class CoachReply {
 const suggestedQuestions = <String>[
   'How many calories should I eat?',
   'How much protein do I need?',
+  'How much protein is in paneer?',
   'How many steps should I walk?',
   'Make me a meal plan',
   'Make me a workout plan',
   'How much water should I drink?',
   'How much sleep do I need?',
   'What is my BMI?',
+];
+
+const _warningSigns = [
+  'pain', 'chest pressure', 'chest tightness', 'heart attack', 'dizzy', 'dizziness', 'faint', 'fainted',
+  'fainting', 'breathless', 'breathlessness', 'unconscious', 'bleeding', 'injury', 'injured', 'emergency',
 ];
 
 bool _has(String q, String kw) {
@@ -54,6 +60,51 @@ CoachReply askCoach(
   final plan = buildDailyPlan(p, avgDailySteps: avgDailySteps, now: now);
   final age = p.ageOn(now);
 
+  // Warning signs come before everything else, whoever the question is about.
+  if (_any(q, _warningSigns)) {
+    final a = _article('safety');
+    return CoachReply(a.body, a.sourceIds);
+  }
+  // "calories in paneer", "protein in rajma": answered from the food table, but not
+  // when the question is really about the person's own target or weight.
+  if (_any(q, ['calorie', 'calories', 'kcal', 'protein', 'nutrition', 'nutritional', 'energy']) &&
+      !_any(q, ['lose', 'loss', 'gain', 'burn', 'plan', 'should i', 'do i need'])) {
+    final found = findFoods(q);
+    if (found.isNotEmpty) {
+      String g(double v) => v.toStringAsFixed(v == v.roundToDouble() ? 0 : 1);
+      final lines = found
+          .map((f) => '- ${f.name}: about ${f.kcal} kcal and ${g(f.protein)} g protein per 100 g'
+              '${f.note.isEmpty ? '' : ' (${f.note})'}')
+          .join('\n');
+      return CoachReply(
+        'Approximate typical values:\n$lines\n\n'
+        'Real foods vary with the variety, how they are cooked and the brand. '
+        'The packet label is more exact.',
+        ['foods-approx'],
+      );
+    }
+  }
+  // Questions about someone who is pregnant, a child or an older adult must not get
+  // the general adult answer or this person's own calorie target.
+  for (final (id, extra) in [
+    ('pregnancy-activity', 'Calorie and weight targets in this app are not meant for pregnancy or breastfeeding. '
+        'Ask your doctor or midwife about food and weight.'),
+    ('children-activity', 'Calorie and weight targets in this app are for adults. For a child\'s food or weight, '
+        'ask a doctor.'),
+    ('older-adults', ''),
+  ]) {
+    final a = _article(id);
+    if (_any(q, a.keywords)) {
+      if (id == 'children-activity' && _any(q, ['sleep', 'sleeping'])) {
+        return const CoachReply(
+            'My sleep advice is only for adults, and children need more sleep than adults. '
+            'Please ask your child\'s doctor how much is right for their age.',
+            [],
+            understood: false);
+      }
+      return CoachReply(extra.isEmpty ? a.body : '${a.body}\n\n$extra', a.sourceIds);
+    }
+  }
   if (_any(q, ['meal plan', 'diet plan', 'what to eat', 'what should i eat', 'food plan', 'menu'])) {
     if (plan.targetBlocked) return CoachReply(_blockedText(plan), []);
     final t = plan.calorieTarget!;

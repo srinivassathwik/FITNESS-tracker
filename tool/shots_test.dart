@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nadavara/data/controller.dart';
 import 'package:nadavara/data/db.dart';
 import 'package:nadavara/domain/profile.dart';
+import 'package:nadavara/domain/sensor_usage.dart';
 import 'package:nadavara/domain/step_log.dart';
 import 'package:nadavara/main.dart';
 import 'package:nadavara/platform/tracker.dart';
@@ -137,6 +138,52 @@ void main() {
       await settle(t);
       await shot(t, 'settings_$s');
       expect(c.profile, isNotNull);
+    });
+  }
+
+  for (final dark in [false, true]) {
+    final s = dark ? 'dark' : 'light';
+    testWidgets('new in 1.1 $s', (t) async {
+      int ms(int d, int h, [int m = 0]) => DateTime(2026, 12, d, h, m).millisecondsSinceEpoch;
+      final tr = FakeTracker()
+        ..signals = ['${ms(20, 18)},S,0', '${ms(20, 22)},1', '${ms(20, 23)},0', '${ms(21, 6, 30)},1', '${ms(21, 6, 45)},0']
+        ..sense = {'sleep': true, 'screen': true, 'motion': true, 'light': false}
+        ..usage = UsageRaw(
+          msByDay: {
+            for (final (n, h) in [('steps', 12), ('screen', 12), ('motion', 9), ('gps', 0)])
+              n: {for (var i = 0; i < 7; i++) dayKeyOf(DateTime(2026, 12, 21 - i)): (h - (i % 3) * (h > 0 ? 1 : 0)) * 3600000},
+          }..['gps'] = {'20261221': 40 * 60000, '20261218': 60 * 60000},
+          powerMa: const {'steps': 0.1, 'motion': 0.25, 'light': 0.15},
+          present: const {'steps': true, 'motion': true, 'light': true, 'screen': true, 'gps': true},
+        );
+      final c = await boot(t, theme: s, data: false, tr: tr);
+      await t.runAsync(c.sync);
+      await settle(t);
+      await tab(t, 'Sleep');
+      await shot(t, 'n_sleep_$s');
+      await tab(t, 'Coach');
+      await shot(t, 'n_coach_start_$s');
+      await t.tap(find.text('How many calories should I eat?'));
+      await settle(t);
+      await settle(t);
+      await shot(t, 'n_coach_answer_$s');
+      await tab(t, 'Today');
+      await t.tap(find.byTooltip('Settings'));
+      await settle(t);
+      await t.scrollUntilVisible(find.text('Sensors and battery'), 200, scrollable: find.byType(Scrollable).last);
+      await t.tap(find.text('Sensors and battery'));
+      await settle(t);
+      await shot(t, 'n_sensors_$s');
+      await t.drag(find.byType(ListView).last, const Offset(0, -620));
+      await settle(t);
+      await shot(t, 'n_sensors2_$s');
+      await t.tap(find.byTooltip('Back'));
+      await settle(t);
+      await t.scrollUntilVisible(find.text('Safety and how it works'), 200, scrollable: find.byType(Scrollable).last);
+      await settle(t);
+      await t.tap(find.text('Safety and how it works'));
+      await settle(t);
+      await shot(t, 'n_about_$s');
     });
   }
 

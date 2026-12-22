@@ -8,6 +8,8 @@ import '../domain/coach.dart';
 import '../domain/health.dart';
 import '../domain/insights.dart';
 import '../domain/profile.dart';
+import '../domain/sensor_usage.dart';
+import '../domain/sleep_detect.dart';
 import '../domain/step_log.dart';
 import '../platform/tracker.dart';
 import 'db.dart';
@@ -47,6 +49,12 @@ class AppController extends ChangeNotifier {
   List<SleepRecord> sleep = [];
   List<WorkoutRecord> workouts = [];
   List<MapEntry<String, double>> weights = [];
+
+  /// Which sensors the person allowed: sleep (master), screen, motion, light.
+  Map<String, bool> sense = {'sleep': true, 'screen': true, 'motion': false, 'light': false, 'gps': true};
+
+  /// Sleep guesses waiting for Accept or Dismiss: (date of waking, guess).
+  List<(String, SleepSuggestion)> suggestions = [];
 
   // ---- loading -----------------------------------------------------------
   Future<void> init() async {
@@ -101,6 +109,8 @@ class AppController extends ChangeNotifier {
       }
       trackingOn = on;
       await _reload();
+      await _refreshSense();
+      await _refreshSuggestions();
       loadError = null;
     } catch (e) {
       loadError = 'We could not update your steps. ${e is TrackerError ? e.message : ''}'.trim();
@@ -118,6 +128,83 @@ class AppController extends ChangeNotifier {
     workouts = await db.workouts();
     weights = await db.weights();
   }
+
+  // ---- sleep detection -----------------------------------------------------
+  Future<void> _refreshSense() async {
+    try {
+      final s = await tracker.senseSettings();
+      if (s.isNotEmpty) sense = {...sense, ...s};
+    } catch (_) {
+      // keep what we had; the switches are not critical to counting
+    }
+  }
+
+  /// Looks at the saved signals for the last two mornings. Never saves anything.
+  Future<void> _refreshSuggestions() async {
+    try {
+      if (sense['sleep'] != true || sense['screen'] != true) {
+        suggestions = [];
+        return;
+      }
+      final lines = await tracker.readSignals();
+      if (lines.isEmpty) {
+        suggestions = [];
+        return;
+      }
+      final t = now;
+      final signals = parseSignals(lines, nowMs: t.millisecondsSinceEpoch);
+      final have = {for (final s in sleep) s.date};
+      final out = <(String, SleepSuggestion)>[];
+      for (var back = 0; back < 2; back++) {
+        final d = DateTime(t.year, t.month, t.day - back);
+        final key = dateKey(d);
+        if (have.contains(key)) continue;
+        if (await db.getKv('sleep_dismissed_$key') != null) continue;
+        final s = detectSleep(signals: signals, wakeDate: d, now: t);
+        if (s != null && sleepHours(s.bed, s.wake) != null) out.add((key, s));
+      }
+      suggestions = out;
+      // Old signals are no longer needed.
+      await tracker.clearSignals(DateTime(t.year, t.month, t.day - 4).millisecondsSinceEpoch);
+    } catch (_) {
+      suggestions = [];
+    }
+  }
+
+  /// Saves a guess as a real sleep entry. Only runs when the person taps Accept.
+  Future<void> acceptSuggestion(String date, {DateTime? bed, DateTime? wake}) async {
+    final i = suggestions.indexWhere((e) => e.$1 == date);
+    if (i < 0) return;
+    final s = suggestions[i].$2;
+    await addSleep(bed ?? s.bed, wake ?? s.wake);
+    suggestions = [...suggestions]..removeAt(i);
+    notifyListeners();
+  }
+
+  Future<void> dismissSuggestion(String date) async {
+    await db.setKv('sleep_dismissed_$date', '1');
+    suggestions = suggestions.where((e) => e.$1 != date).toList();
+    notifyListeners();
+  }
+
+  /// True while a workout is using GPS, so its switch cannot show a wrong state.
+  bool gpsRecording = false;
+  void setGpsRecording(bool on) {
+    if (gpsRecording == on) return;
+    gpsRecording = on;
+    notifyListeners();
+  }
+
+  /// Turns one of the sensors on or off (sleep, screen, motion, light, gps).
+  Future<void> setSense(String name, bool on) async {
+    await tracker.setSense(name, on);
+    sense = {...sense, name: on};
+    if ((name == 'sleep' || name == 'screen') && !on) suggestions = [];
+    notifyListeners();
+  }
+
+  /// Estimated battery use per sensor, from how long each one was switched on.
+  Future<UsageSummary> loadUsage() async => summarize(await tracker.readUsage(), now);
 
   // ---- tracking switch ----------------------------------------------------
   Future<StartResult> setTracking(bool on) async {
@@ -240,6 +327,13 @@ class AppController extends ChangeNotifier {
   Future<void> eraseAll() async {
     if (trackingOn) await tracker.stopTracking();
     await db.eraseAll();
+    try {
+      await tracker.eraseSensing();
+    } catch (_) {
+      // nothing to erase on this phone
+    }
+    suggestions = [];
+    sense = {'sleep': true, 'screen': true, 'motion': false, 'light': false, 'gps': true};
     profile = null;
     goal = 8000;
     onboardingDone = false;

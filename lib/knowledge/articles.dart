@@ -144,6 +144,47 @@ const articles = <Article>[
     [],
   ),
   Article(
+    'sitting',
+    'Sitting less',
+    ['sitting', 'sedentary', 'desk job', 'office'],
+    'WHO advises everyone to limit the time spent sitting or lying down. '
+        'Replacing sedentary time with physical activity of any intensity, '
+        'even light movement, brings benefit. WHO sets no exact limit. '
+        'A simple habit to try: stand up and walk for a few minutes every hour.',
+    ['who-pa'],
+  ),
+  Article(
+    'older-adults',
+    'Activity for adults aged 65 and over',
+    ['older people', 'older adult', 'older adults', 'old age', 'elderly', 'seniors', 'senior citizen', 'falls', 'grandparent', 'over 65'],
+    'WHO advises the same weekly amount for older adults as for other adults: '
+        '150-300 minutes of moderate activity. On 3 or more days a week it '
+        'adds activities that train balance and strength, which help prevent '
+        'falls. People with health conditions should do what their ability and '
+        'condition allow and ask their doctor first.',
+    ['who-pa'],
+  ),
+  Article(
+    'children-activity',
+    'Activity for children and teenagers',
+    ['child', 'children', 'kid', 'kids', 'teen', 'teenager'],
+    'WHO advises children and adolescents aged 5-17 to average 60 minutes a '
+        'day of moderate-to-vigorous activity across the week. On at least '
+        '3 days a week this should include vigorous activity and activities '
+        'that strengthen muscle and bone. Limit screen time spent sitting.',
+    ['who-pa'],
+  ),
+  Article(
+    'pregnancy-activity',
+    'Activity during and after pregnancy',
+    ['pregnant', 'pregnancy', 'postpartum', 'breast feeding', 'after delivery', 'breastfeeding'],
+    'WHO advises pregnant and postpartum women without a medical reason '
+        'to avoid it to do at least 150 minutes of moderate activity a week. '
+        'Every pregnancy is different, so ask your doctor or midwife what is '
+        'right for you before you start or change your routine.',
+    ['who-pa'],
+  ),
+  Article(
     'safety',
     'When to see a doctor',
     ['doctor', 'pain', 'chest', 'dizzy', 'faint', 'emergency', 'injury', 'symptom'],

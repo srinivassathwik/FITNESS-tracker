@@ -77,6 +77,43 @@ class MainActivity : FlutterActivity() {
                         requestPermissions(arrayOf(p), 77)
                     }
                 }
+                "getSense" -> result.success(
+                    listOf("sleep", "screen", "motion", "light", "gps").associateWith { Store.getSense(this, it) })
+                "setSense" -> {
+                    Store.setSense(this, call.argument<String>("name") ?: "", call.argument<Boolean>("on") ?: false)
+                    StepService.refresh(this)
+                    result.success(true)
+                }
+                "readSignals" -> result.success(Store.readSignals(this))
+                "clearSignals" -> {
+                    Store.clearSignalsUpTo(this, (call.argument<Number>("upToMs") ?: 0).toLong())
+                    result.success(true)
+                }
+                "eraseSensing" -> {
+                    StepService.discard = true
+                    Store.eraseAll(this)
+                    File(cacheDir, "exports").deleteRecursively() // copies left by "Export"
+                    result.success(true)
+                }
+                "readUsage" -> {
+                    val sm = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+                    fun sensor(type: Int, wake: Boolean) =
+                        (if (wake) sm.getDefaultSensor(type, true) else null) ?: sm.getDefaultSensor(type)
+                    val step = sensor(Sensor.TYPE_STEP_COUNTER, false)
+                    val accel = sensor(Sensor.TYPE_ACCELEROMETER, true)
+                    val light = sensor(Sensor.TYPE_LIGHT, false)
+                    result.success(mapOf(
+                        "usage" to Store.readUsage(this),
+                        // mA the phone says the sensor uses; -1 = unknown
+                        "power" to mapOf(
+                            "steps" to (step?.power?.toDouble() ?: -1.0),
+                            "motion" to (accel?.power?.toDouble() ?: -1.0),
+                            "light" to (light?.power?.toDouble() ?: -1.0)),
+                        "present" to mapOf(
+                            "steps" to (step != null), "motion" to (accel != null), "light" to (light != null),
+                            "screen" to true,
+                            "gps" to packageManager.hasSystemFeature(PackageManager.FEATURE_LOCATION_GPS))))
+                }
                 "readSnapshots" -> result.success(Store.readSnapshots(this).map { listOf(it[0], it[1]) })
                 "clearSnapshots" -> {
                     Store.clearUpTo(this, (call.argument<Number>("upToMs") ?: 0).toLong())
@@ -146,6 +183,7 @@ class MainActivity : FlutterActivity() {
 
         EventChannel(messenger, "app.nadavara/gps").setStreamHandler(object : EventChannel.StreamHandler {
             private var l: LocationListener? = null
+            private var gpsSince = 0L
             @Suppress("MissingPermission")
             override fun onListen(args: Any?, sink: EventChannel.EventSink) {
                 if (status("location") != "granted") { sink.error("no_permission", "Location not allowed", null); return }
@@ -165,11 +203,16 @@ class MainActivity : FlutterActivity() {
                 lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 0f, l!!, Looper.getMainLooper())
                 // Keeps location flowing when the screen turns off.
                 WorkoutService.start(this@MainActivity)
+                gpsSince = System.currentTimeMillis()
             }
             override fun onCancel(args: Any?) {
                 val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
                 l?.let { lm.removeUpdates(it) }; l = null
                 WorkoutService.stop(this@MainActivity)
+                if (gpsSince > 0L) {
+                    Store.addUsageSpan(this@MainActivity, "gps", gpsSince, System.currentTimeMillis())
+                    gpsSince = 0L
+                }
             }
         })
     }

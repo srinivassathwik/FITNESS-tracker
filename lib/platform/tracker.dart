@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 
+import '../domain/sensor_usage.dart';
 import '../domain/step_log.dart';
 import '../domain/workout.dart';
 
@@ -41,6 +42,18 @@ abstract class Tracker {
   Future<void> shareFile(String name, String text);
   Stream<AccelSample> accelerometer();
   Stream<GpsPoint> gps();
+
+  // ---- sleep detection signals and sensor switches -----------------------
+  /// Which sensors the person has allowed: sleep, screen, motion, light.
+  Future<Map<String, bool>> senseSettings();
+  Future<void> setSense(String name, bool on);
+  Future<List<String>> readSignals();
+  Future<void> clearSignals(int upToMs);
+  Future<UsageRaw> readUsage();
+
+  /// Used by "delete all my data": forgets everything kept outside the database
+  /// (step readings, signals, usage, switches and exported copies).
+  Future<void> eraseSensing();
 }
 
 class AndroidTracker implements Tracker {
@@ -134,6 +147,46 @@ class AndroidTracker implements Tracker {
       }).handleError((Object e) {
         throw e is PlatformException ? TrackerError(e.code, e.message ?? 'GPS error') : e;
       });
+
+  @override
+  Future<Map<String, bool>> senseSettings() async {
+    final r = await _call<Map<Object?, Object?>>('getSense', null, <Object?, Object?>{});
+    return {for (final e in r.entries) e.key.toString(): e.value == true};
+  }
+
+  @override
+  Future<void> setSense(String name, bool on) =>
+      _call<bool>('setSense', {'name': name, 'on': on});
+
+  @override
+  Future<List<String>> readSignals() async {
+    final raw = await _call<List<Object?>>('readSignals', null, <Object?>[]);
+    return [for (final e in raw) if (e is String) e];
+  }
+
+  @override
+  Future<void> clearSignals(int upToMs) => _call<bool>('clearSignals', {'upToMs': upToMs});
+
+  @override
+  Future<void> eraseSensing() => _call<bool>('eraseSensing');
+
+  @override
+  Future<UsageRaw> readUsage() async {
+    final r = await _call<Map<Object?, Object?>>('readUsage', null, <Object?, Object?>{});
+    Map<String, T> typed<T>(Object? o, T Function(Object?) f) =>
+        o is Map ? {for (final e in o.entries) e.key.toString(): f(e.value)} : <String, T>{};
+    final usage = r['usage'];
+    return UsageRaw(
+      msByDay: usage is Map
+          ? {
+              for (final e in usage.entries)
+                e.key.toString(): typed<int>(e.value, (v) => v is num ? v.toInt() : 0),
+            }
+          : {},
+      powerMa: typed<double>(r['power'], (v) => v is num ? v.toDouble() : -1),
+      present: typed<bool>(r['present'], (v) => v == true),
+    );
+  }
 }
 
 /// In-memory stand-in used by tests.
@@ -155,6 +208,9 @@ class FakeTracker implements Tracker {
   final accelCtl = StreamController<AccelSample>.broadcast();
   final gpsCtl = StreamController<GpsPoint>.broadcast();
   int openSettingsCalls = 0;
+  Map<String, bool> sense = {'sleep': true, 'screen': true, 'motion': false, 'light': false, 'gps': true};
+  List<String> signals = [];
+  UsageRaw usage = const UsageRaw();
 
   @override
   Future<bool> hasStepSensor() async => stepSensor;
@@ -197,4 +253,25 @@ class FakeTracker implements Tracker {
   Stream<AccelSample> accelerometer() => accelCtl.stream;
   @override
   Stream<GpsPoint> gps() => gpsCtl.stream;
+
+  @override
+  Future<Map<String, bool>> senseSettings() async => {...sense};
+  @override
+  Future<void> setSense(String name, bool on) async => sense[name] = on;
+  @override
+  Future<List<String>> readSignals() async => [...signals];
+  @override
+  Future<void> clearSignals(int upToMs) async => signals = signals.where((l) {
+        final t = int.tryParse(l.split(',').first);
+        return t != null && t > upToMs;
+      }).toList();
+  @override
+  Future<UsageRaw> readUsage() async => usage;
+  @override
+  Future<void> eraseSensing() async {
+    snaps = [];
+    sense = {'sleep': true, 'screen': true, 'motion': false, 'light': false, 'gps': true};
+    signals = [];
+    usage = const UsageRaw();
+  }
 }
