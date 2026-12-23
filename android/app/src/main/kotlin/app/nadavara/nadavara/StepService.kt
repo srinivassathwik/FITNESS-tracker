@@ -12,7 +12,7 @@ import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.hardware.Sensor
 import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
+import android.hardware.SensorEventListener2
 import android.hardware.SensorManager
 import android.os.Build
 import android.os.Handler
@@ -26,11 +26,14 @@ import android.os.SystemClock
  * The counter itself runs in hardware; this service only records
  * (time, counter) snapshots. The app turns them into daily totals.
  */
-class StepService : Service(), SensorEventListener {
+class StepService : Service(), SensorEventListener2 {
     private lateinit var sm: SensorManager
     private var sensor: Sensor? = null
     private var latest: Long = -1
+    private var latestAt = 0L   // when that reading really happened
+    private var lastSaved = -1L // newest reading already in the store
     private var lastWrite = 0L
+    private val waiters = mutableListOf<() -> Unit>() // screens waiting for an up-to-date number
     private val handler = Handler(Looper.getMainLooper())
 
     // ---- sleep detection signals and sensor usage (all optional, all on-phone) ----
@@ -57,8 +60,10 @@ class StepService : Service(), SensorEventListener {
 
     private val tick = object : Runnable {
         override fun run() {
-            try { sm.flush(this@StepService) } catch (_: Exception) {}
-            writeSnapshot(force = true)
+            // Only ask for the newest number here. It is saved in onFlushCompleted, once it
+            // has arrived. Saving right away would store an old number with a new time, and
+            // the steps in between would later look too fast to be real and be dropped.
+            requestFlush()
             accountUsage()
             handler.postDelayed(this, 5 * 60 * 1000L)
         }
@@ -106,6 +111,7 @@ class StepService : Service(), SensorEventListener {
         handler.removeCallbacks(tick)
         handler.postDelayed(tick, 5 * 60 * 1000L)
         beginSensing()
+        instance = this
         return START_STICKY
     }
 
@@ -145,16 +151,52 @@ class StepService : Service(), SensorEventListener {
             Sensor.TYPE_LIGHT -> { onLight(e); return }
         }
         latest = e.values[0].toLong()
-        writeSnapshot(force = false)
+        latestAt = realTimeOf(e)
+        if (latestAt - lastWrite >= 60_000L) writeSnapshot(latestAt)
+    }
+
+    /** Event time, or now when a phone reports a time that cannot be right. */
+    private fun realTimeOf(e: SensorEvent): Long {
+        val now = System.currentTimeMillis()
+        val t = wallOf(e)
+        return if (t > now || t <= lastWrite) now else t
+    }
+
+    private fun requestFlush(): Boolean =
+        try { sm.flush(this) } catch (_: Exception) { false }
+
+    /** Every waiting reading has been delivered, so [latest] is true right now. */
+    override fun onFlushCompleted(s: Sensor?) {
+        if (s?.type != Sensor.TYPE_STEP_COUNTER) return
+        val now = System.currentTimeMillis()
+        if (latest != lastSaved || now - lastWrite >= 4 * 60_000L) writeSnapshot(now)
+        answerWaiters()
+    }
+
+    /** Runs [done] when the newest step number is saved, or after a short wait at most. */
+    private fun whenFresh(done: () -> Unit) {
+        waiters.add(done)
+        if (!requestFlush()) { saveIfNew(); answerWaiters(); return }
+        handler.postDelayed({ saveIfNew(); answerWaiters() }, 1200L)
+    }
+
+    private fun answerWaiters() {
+        val w = waiters.toList()
+        waiters.clear()
+        for (f in w) f()
+    }
+
+    private fun saveIfNew() {
+        if (latest >= 0 && latest != lastSaved) writeSnapshot(latestAt)
     }
 
     override fun onAccuracyChanged(s: Sensor?, a: Int) {}
 
-    private fun writeSnapshot(force: Boolean) {
+    /** Saves the newest reading with the time [now] at which it was true. */
+    private fun writeSnapshot(now: Long) {
         if (latest < 0 || discard) return
-        val now = System.currentTimeMillis()
-        if (!force && now - lastWrite < 60_000L) return
         lastWrite = now
+        lastSaved = latest
         Store.addSnapshot(this, now, latest)
         if (lastLogged >= 0 && latest > lastLogged && watching) {
             Store.addSignal(this, "$now,P,${latest - lastLogged}")
@@ -295,6 +337,7 @@ class StepService : Service(), SensorEventListener {
     }
 
     private fun stopSelfSafely() {
+        if (instance === this) instance = null
         handler.removeCallbacks(tick)
         try { sm.unregisterListener(this) } catch (_: Exception) {}
         if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true)
@@ -304,7 +347,9 @@ class StepService : Service(), SensorEventListener {
     override fun onDestroy() {
         handler.removeCallbacks(tick)
         try { sm.unregisterListener(this) } catch (_: Exception) {}
-        writeSnapshot(force = true)
+        if (instance === this) instance = null
+        saveIfNew()
+        answerWaiters()
         if (started) {
             accountUsage()
             if (screenOn) { try { unregisterReceiver(screenCb) } catch (_: Exception) {}; screenOn = false }
@@ -323,6 +368,25 @@ class StepService : Service(), SensorEventListener {
 
         /** Set by "delete all my data": a service that is still shutting down must not write again. */
         @Volatile var discard = false
+
+        /** The running service, if any. Only used on the main thread. */
+        private var instance: StepService? = null
+
+        /**
+         * Makes sure the newest step number is saved, then runs [done].
+         * If counting is on but the phone has killed the service, it is started again.
+         */
+        fun fresh(c: Context, done: () -> Unit) {
+            val s = instance
+            if (s != null) { s.whenFresh(done); return }
+            if (!Store.isTrackingOn(c)) { done(); return }
+            try { start(c) } catch (_: Exception) { done(); return }
+            // Give the service a moment to start and receive its first number.
+            Handler(Looper.getMainLooper()).postDelayed({
+                val again = instance
+                if (again != null) again.whenFresh(done) else done()
+            }, 600L)
+        }
 
         /** Tells a running service that a sensor switch changed. Does nothing when counting is off. */
         fun refresh(c: Context) {

@@ -2,6 +2,8 @@
 /// methods; it talks to the database and the Android bridge.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../domain/coach.dart';
@@ -92,16 +94,63 @@ class AppController extends ChangeNotifier {
 
   /// Reads saved counter snapshots, turns them into daily totals, stores them
   /// and refreshes the numbers on screen.
-  Future<void> sync() async {
+  Future<void> sync() => _oneAtATime(_sync);
+
+  Completer<void>? _taking;
+
+  /// Step readings are taken by one task at a time. Two at once would both add the
+  /// same steps. Runs right away when nothing else is busy.
+  Future<void> _oneAtATime(Future<void> Function() task) async {
+    while (_taking != null) {
+      await _taking!.future;
+    }
+    final me = _taking = Completer<void>();
     try {
-      final snaps = await tracker.readSnapshots();
-      if (snaps.isNotEmpty) {
-        final prev = await db.lastSnapshot();
-        final result = processSnapshots(snaps, prev);
-        await db.applyStepResult(result);
-        final last = result.last;
-        if (last != null) await tracker.clearSnapshots(last.tMs);
-      }
+      await task();
+    } finally {
+      _taking = null;
+      me.complete();
+    }
+  }
+
+  /// Moves waiting readings into the daily totals. True when there were any.
+  Future<bool> _takeReadings() async {
+    final snaps = await tracker.readSnapshots();
+    if (snaps.isEmpty) return false;
+    final result = processSnapshots(snaps, await db.lastSnapshot(), allowance: await db.stepAllowance());
+    await db.applyStepResult(result);
+    final last = result.last;
+    if (last != null) await tracker.clearSnapshots(last.tMs);
+    return result.steps.isNotEmpty;
+  }
+
+  bool _liveBusy = false;
+
+  /// Light refresh of only the step numbers, used every few seconds while the
+  /// Today screen is open.
+  Future<void> refreshSteps() async {
+    if (_liveBusy || !trackingOn || loading) return;
+    _liveBusy = true;
+    try {
+      await _oneAtATime(() async {
+        if (!await _takeReadings()) return;
+        final today = now;
+        final from = dateKey(DateTime(today.year, today.month, today.day - 1));
+        final to = dateKey(today);
+        steps = {...steps, ...await db.stepsBetween(from, to)};
+        activeSec = {...activeSec, ...await db.activeSecBetween(from, to)};
+        notifyListeners();
+      });
+    } catch (_) {
+      // the normal refresh reports problems; this one just tries again
+    } finally {
+      _liveBusy = false;
+    }
+  }
+
+  Future<void> _sync() async {
+    try {
+      await _takeReadings();
       final on = await tracker.isTracking();
       if (!on && trackingOn) {
         // Switched off from the notification: next start is a fresh baseline.
@@ -245,7 +294,7 @@ class AppController extends ChangeNotifier {
       if (!on) {
         await sync(); // save what was counted so far
         await tracker.stopTracking();
-        await db.clearLastSnapshot();
+        await _oneAtATime(db.clearLastSnapshot);
         trackingOn = false;
         notifyListeners();
         return StartResult.started;
@@ -268,10 +317,12 @@ class AppController extends ChangeNotifier {
       }
       // First reading becomes the starting point.
       final c = await tracker.currentCounter();
-      await db.clearLastSnapshot();
-      if (c != null) {
-        await db.applyStepResult(StepLogResult({}, {}, Snapshot(now.millisecondsSinceEpoch, c)));
-      }
+      await _oneAtATime(() async {
+        await db.clearLastSnapshot();
+        if (c != null) {
+          await db.applyStepResult(StepLogResult({}, {}, Snapshot(now.millisecondsSinceEpoch, c)));
+        }
+      });
       await tracker.startTracking();
       trackingOn = true;
       notifyListeners();
@@ -359,12 +410,14 @@ class AppController extends ChangeNotifier {
 
   Future<void> eraseAll() async {
     if (trackingOn) await tracker.stopTracking();
-    await db.eraseAll();
-    try {
-      await tracker.eraseSensing();
-    } catch (_) {
-      // nothing to erase on this phone
-    }
+    await _oneAtATime(() async {
+      await db.eraseAll();
+      try {
+        await tracker.eraseSensing();
+      } catch (_) {
+        // nothing to erase on this phone
+      }
+    });
     suggestions = [];
     usageAlert = null;
     usageLimit = defaultUsageLimit;

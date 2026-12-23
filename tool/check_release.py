@@ -7,7 +7,7 @@ After publishing, raise HIGHEST_RELEASED to the new version code.
 """
 import os, re, subprocess, sys
 
-HIGHEST_RELEASED = 5000  # 1.1.2. (1.1.1 was 2003 small, 3 universal: that mismatch blocked updates)
+HIGHEST_RELEASED = 5001  # 1.1.3
 APP_ID = 'app.nadavara.nadavara'
 KEY = 'e8f6d37af08db3154257e4595640f0c3'  # start of the public certificate fingerprint (not a secret)
 

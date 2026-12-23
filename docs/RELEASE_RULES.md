@@ -8,4 +8,4 @@
 6. **Privacy stays.** No internet permission, no cloud backup, no account.
 7. After each release, copy the new feature tests into `test_released/`, refresh `SHA256SUMS`, and set `HIGHEST_RELEASED`.
 
-Baseline: version 1.1.2 (number 5000). It passes all 199 original version 1.0 tests, unedited. `locked_basics_test.dart` covers six basics the older tests missed; it passes on the 1.0 code too.
+Baseline: version 1.1.3 (number 5001). It passes all 199 original version 1.0 tests, unedited. `locked_basics_test.dart` covers six basics the older tests missed; it passes on the 1.0 code too.

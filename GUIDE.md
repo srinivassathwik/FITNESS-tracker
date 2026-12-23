@@ -94,6 +94,9 @@ I tested the logic, screens and build on a computer. Real walking and background
 | 19 | Install this version over the old one without uninstalling, then switch: install the other file (small or universal) over it | Both install. Your old steps and workouts are still there, and counting continues |
 | 20 | Sensors and battery: set the alert to 0.25%, record a 30-minute GPS workout, reopen the app | A battery warning shows on Today and names GPS |
 | 21 | Battery check after a day | Look at Android battery usage; NadavaRa should be low |
+| 22 | Step accuracy: note the number on Today. Lock the phone, put it in your trouser pocket, walk and count 200 steps yourself. Open the app and wait 10 seconds | The number rises by about 200 (180 to 220 is normal for a phone) |
+| 23 | Keep Today open in your hand and walk 30 steps | The number moves by itself within about 15 seconds |
+| 24 | Longest one: a walk of 20 minutes or more with the phone locked the whole time | Every minute of the walk is counted. Before 1.1.3 such walks could be mostly lost |
 
 If a test fails, note the phone model, Android version and what happened.
 
@@ -133,7 +136,7 @@ You do not need this to use the app; it is for rebuilding or changing it.
 2. Open a terminal in the project folder (`fit`).
 3. `flutter pub get`
 4. `flutter analyze lib test` (expect "No issues found")
-5. `flutter test` (expect all tests passed, 317 of them). For the Android service: `cd android`, then `gradlew :app:testDebugUnitTest` (15 tests)
+5. `flutter test` (expect all tests passed, 324 of them). For the Android service: `cd android`, then `gradlew :app:testDebugUnitTest` (20 tests)
 6. `flutter build apk --release`. The APK is in `build/app/outputs/flutter-apk/app-release.apk`.
 
 Signing: the file `android/key.properties` and the key file `android/app/nadavara-release.jks` sign your app. If maven.org is slow or blocked, add a Maven mirror in `~/.gradle/init.d`.

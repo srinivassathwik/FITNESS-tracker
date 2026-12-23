@@ -7,7 +7,7 @@ Every statement here must stay true to the app. tests check the permission claim
 """
 
 NAME = 'NadavaRa'
-VERSION = '1.1.2'
+VERSION = '1.1.3'
 TAGLINE = 'Free offline step counter with a built-in health coach for Android'
 SHORT = ('NadavaRa is a free Android step counter, activity tracker and offline diet and fitness coach. '
          'It has no internet permission, no account and no ads, so your data stays on your phone.')
@@ -51,9 +51,9 @@ FAQ = [
     ('What permissions does NadavaRa need and why?',
      'Physical activity (to read the step counter), notifications (for the small counting notice), location (only while you record a workout), running in the foreground (so counting continues with the screen off), starting after a restart, and an optional battery-optimisation exemption. It does not ask for contacts, camera, microphone, photos or the internet.'),
     ('How does NadavaRa count steps?',
-     'It uses the step-counter chip built into your phone, which counts using very little power. The app reads that count every few minutes, turns it into daily totals, and estimates distance from your height or measured stride. Calories are estimated from your weight and active minutes.'),
+     'It uses the step-counter chip built into your phone, which counts using very little power. The app reads that count every few minutes, and every few seconds while the Today screen is open, turns it into daily totals, and estimates distance from your height or measured stride. Calories are estimated from your weight and active minutes.'),
     ('How accurate is the step count?',
-     'About as accurate as your phone\'s own step sensor. No phone counts perfectly: where you carry it, how you walk and the phone model all matter. The accuracy check in Settings lets you walk a short distance and tune your stride length.'),
+     'About as accurate as your phone\'s own step sensor. No phone counts perfectly: where you carry it, how you walk and the phone model all matter. Most phones wait for about ten steps in a row before they count, so the number can move in small jumps. For the best count keep the phone in a pocket and allow the app to run in the background. Steps are not counted while the phone is lying on a table. The accuracy check in Settings lets you walk a short distance and tune your stride length.'),
     ('Does NadavaRa drain the battery?',
      'It is designed to use very little. It relies on the phone\'s low-power step chip and saves readings in batches. Optional sensors (motion and light) are off by default, and the Sensors and battery screen shows an estimate of what each one uses so you can switch off any you do not need. A warning appears on the Today screen when they pass a daily limit you choose.'),
     ('How does sleep detection work?',
@@ -75,7 +75,7 @@ FAQ = [
     ('How do I update NadavaRa without losing my data?',
      'Download the new version and install it over the old one. Do not uninstall first. Android replaces the app and keeps your steps, workouts, sleep and settings. You can switch between the main and the smaller download at any time.'),
     ('What if Android says "App not installed" when I update?',
-     'Check that you opened the newest file, because an older download in your Downloads folder cannot replace a newer app. Also check that the phone has free space. Versions 1.1.1 and older could refuse the update when switching from the smaller to the universal download. Version 1.1.2 fixes this. Before you uninstall anything, export your data from Settings.'),
+     'Check that you opened the newest file, because an older download in your Downloads folder cannot replace a newer app. Also check that the phone has free space. Versions 1.1.1 and older could refuse the update when switching from the smaller to the universal download. Version 1.1.2 fixed this. Before you uninstall anything, export your data from Settings.'),
     ('Why does Android warn me when I install it?',
      'Android shows a warning for any app installed outside the Play Store. Choose More details, then Install anyway. To be sure the file is genuine, compare its SHA-256 fingerprint with the one shown on the download page.'),
     ('How do I delete my data?',

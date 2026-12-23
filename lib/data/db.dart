@@ -117,9 +117,14 @@ class AppDb {
       if (last != null) {
         await txn.insert('kv', {'k': 'last_snap', 'v': '${last.tMs},${last.counter}'},
             conflictAlgorithm: ConflictAlgorithm.replace);
+        await txn.insert('kv', {'k': 'step_allowance', 'v': '${r.allowance}'},
+            conflictAlgorithm: ConflictAlgorithm.replace);
       }
     });
   }
+
+  /// See [StepLogResult.allowance].
+  Future<int> stepAllowance() => getInt('step_allowance', 0);
 
   Future<Snapshot?> lastSnapshot() async {
     final s = await getKv('last_snap');

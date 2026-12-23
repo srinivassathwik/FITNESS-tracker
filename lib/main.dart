@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
@@ -120,15 +122,25 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> with WidgetsBindingObserver {
   int _tab = 0;
+  Timer? _live; // keeps the step number moving while the Today screen is open
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _startLive();
+  }
+
+  void _startLive() {
+    _live?.cancel();
+    _live = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (_tab == 0) widget.c.refreshSteps();
+    });
   }
 
   @override
   void dispose() {
+    _live?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -138,6 +150,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     if (s == AppLifecycleState.resumed) {
       widget.c.sync();
       widget.c.refreshPermissions();
+      _startLive();
+    } else {
+      _live?.cancel(); // no work while the app is not on screen
     }
   }
 

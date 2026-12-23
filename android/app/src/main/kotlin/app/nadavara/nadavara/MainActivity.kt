@@ -114,7 +114,9 @@ class MainActivity : FlutterActivity() {
                             "screen" to true,
                             "gps" to packageManager.hasSystemFeature(PackageManager.FEATURE_LOCATION_GPS))))
                 }
-                "readSnapshots" -> result.success(Store.readSnapshots(this).map { listOf(it[0], it[1]) })
+                "readSnapshots" -> StepService.fresh(this) {
+                    result.success(Store.readSnapshots(this).map { listOf(it[0], it[1]) })
+                }
                 "clearSnapshots" -> {
                     Store.clearUpTo(this, (call.argument<Number>("upToMs") ?: 0).toLong())
                     result.success(true)

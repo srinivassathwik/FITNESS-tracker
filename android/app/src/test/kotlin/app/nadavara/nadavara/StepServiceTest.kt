@@ -209,6 +209,72 @@ class StepServiceTest {
         assertNull(shadowOf(app).nextStartedService)
     }
 
+    private fun saved() = Store.readSnapshots(app).map { it[1] }
+
+    @Test fun theTimerNeverSavesAnOldNumberWithANewTime() {
+        val c = start()
+        c.get().onSensorChanged(event(step, 1000f))
+        val before = Store.readSnapshots(app).last()
+        // Five minutes later the timer runs. Until the phone has delivered its waiting
+        // readings nothing may be written.
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMinutes(5))
+        val after = Store.readSnapshots(app)
+        assertTrue(after.size <= 2) // only the confirmed reading may be added
+        assertEquals(before[1], after.last()[1])
+        c.destroy()
+    }
+
+    @Test fun waitingReadingsAreSavedAsSoonAsTheyArrive() {
+        val c = start()
+        c.get().onSensorChanged(event(step, 1000f))
+        c.get().onSensorChanged(event(step, 1040f)) // within the same minute: not saved yet
+        assertEquals(listOf(1000L), saved())
+        c.get().onFlushCompleted(step)
+        assertEquals(listOf(1000L, 1040L), saved())
+        c.get().onFlushCompleted(step) // nothing new: nothing written
+        c.get().onFlushCompleted(accel)
+        assertEquals(2, saved().size)
+        c.destroy()
+    }
+
+    @Test fun openingTheAppGetsTheNewestSteps() {
+        val c = start()
+        c.get().onSensorChanged(event(step, 1000f))
+        c.get().onSensorChanged(event(step, 1025f))
+        var answers = 0
+        StepService.fresh(app) { answers++; assertEquals(1025L, saved().last()) }
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(3))
+        assertEquals(1, answers) // answered exactly once
+        c.destroy()
+    }
+
+    @Test fun stepsAreKeptWithTheTimeTheyHappened() {
+        val c = start()
+        val now = System.currentTimeMillis()
+        android.os.SystemClock.setCurrentTimeMillis(3 * 3_600_000L)
+        fun at(ago: Long, v: Float) = SensorEventBuilder.newBuilder().setSensor(step).setValues(floatArrayOf(v))
+            .setTimestamp(android.os.SystemClock.elapsedRealtimeNanos() - ago * 1_000_000L).build()
+        c.get().onSensorChanged(at(30 * 60_000L, 1000f)) // half an hour ago, delivered late
+        val t = Store.readSnapshots(app).last()[0]
+        assertTrue("saved ${'$'}{now - t} ms ago", now - t in 29 * 60_000L..31 * 60_000L)
+        c.get().onSensorChanged(at(-60_000L, 1100f)) // a time in the future cannot be right
+        c.get().onFlushCompleted(step)
+        assertTrue(Store.readSnapshots(app).last()[0] <= System.currentTimeMillis())
+        c.destroy()
+    }
+
+    @Test fun aKilledServiceIsStartedAgainWhenTheAppOpens() {
+        Store.setTrackingOn(app, true) // switch says on, but nothing is running
+        var answered = false
+        StepService.fresh(app) { answered = true }
+        assertEquals(StepService::class.java.name, shadowOf(app).nextStartedService.component!!.className)
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1))
+        assertTrue(answered)
+        Store.setTrackingOn(app, false)
+        StepService.fresh(app) {}
+        assertNull(shadowOf(app).nextStartedService) // off stays off
+    }
+
     @Test fun signalLogStaysBounded() {
         for (i in 1..6100) Store.addSignal(app, "$i,0")
         val s = Store.readSignals(app)

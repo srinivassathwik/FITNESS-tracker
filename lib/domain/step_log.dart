@@ -20,12 +20,15 @@ class Snapshot {
 }
 
 class StepLogResult {
-  StepLogResult(this.steps, this.activeSeconds, this.last);
+  StepLogResult(this.steps, this.activeSeconds, this.last, [this.allowance = 0]);
   final Map<String, int> steps;
   final Map<String, int> activeSeconds;
 
   /// Newest snapshot used; save it and pass it back as `previous` next time.
   final Snapshot? last;
+
+  /// Steps that were possible but not seen yet; pass it back next time.
+  final int allowance;
 }
 
 String two(int n) => n.toString().padLeft(2, '0');
@@ -46,11 +49,17 @@ const double activeStepsPerSecond = 1.0;
 /// Gaps longer than this are not counted as active time (phone was idle).
 const int maxActiveGapSeconds = 300;
 
-StepLogResult processSnapshots(List<Snapshot> input, Snapshot? previous) {
+/// Unused possible steps are remembered for up to two hours. A sleeping phone hands
+/// over a whole walk at once, right after repeating its old number; without this those
+/// steps would look too fast to be real.
+final int maxAllowance = (maxStepsPerSecond * 2 * 3600).floor();
+
+StepLogResult processSnapshots(List<Snapshot> input, Snapshot? previous, {int allowance = 0}) {
   final snaps = [...input]..sort((a, b) => a.tMs.compareTo(b.tMs));
   final steps = <String, int>{};
   final active = <String, int>{};
   var prev = previous;
+  var spare = allowance < 0 ? 0 : allowance;
 
   for (final s in snaps) {
     if (s.counter < 0) continue;
@@ -65,9 +74,11 @@ StepLogResult processSnapshots(List<Snapshot> input, Snapshot? previous) {
     final rebooted = dc < 0;
     if (rebooted) {
       dc = s.counter; // counter restarted from 0 when the phone restarted
+      spare = 0;
     } else {
-      final cap = (maxStepsPerSecond * gapS).floor();
+      final cap = (maxStepsPerSecond * gapS).floor() + spare;
       if (dc > cap) dc = cap; // impossible rate: sensor glitch, clamp
+      spare = cap - dc > maxAllowance ? maxAllowance : cap - dc;
     }
     _allocate(prev.tMs, s.tMs, dc, steps);
     if (!rebooted &&
@@ -77,7 +88,7 @@ StepLogResult processSnapshots(List<Snapshot> input, Snapshot? previous) {
     }
     prev = s;
   }
-  return StepLogResult(steps, active, prev);
+  return StepLogResult(steps, active, prev, spare);
 }
 
 /// Adds [amount] to the days between [fromMs] and [toMs], split in proportion
