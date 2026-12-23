@@ -185,6 +185,81 @@ const articles = <Article>[
     ['who-pa'],
   ),
   Article(
+    'strength-home',
+    'Strength exercises at home, step by step',
+    ['strength exercise', 'strength exercises', 'strength training', 'home workout', 'exercises at home', 'exercise at home',
+      'sit to stand', 'squat', 'squats', 'push up', 'push ups', 'pushup', 'pushups', 'push-up', 'push-ups', 'press up',
+      'calf raise', 'calf raises', 'biceps', 'bicep', 'without gym', 'no gym', 'no equipment'],
+    'Do these at least twice a week. Use a firm chair without wheels, go slowly and add repetitions over time.\n\n'
+        'Sit-to-stand: sit at the edge of the chair, feet hip-width apart. Stand up using your legs, then sit down slowly. 5 times.\n\n'
+        'Mini squat: hold the chair back. Bend your knees as far as is comfortable, back straight, knees facing forward, then rise. 5 times.\n\n'
+        'Calf raise: hold the chair back. Lift both heels slowly, then lower them. 5 times.\n\n'
+        'Wall push-up: stand an arm\'s length from a wall, palms flat at chest height. Bend your arms with elbows close to your sides, then push back. '
+        '3 sets of 5 to 10.\n\n'
+        'Arm curl: hold two filled water bottles, arms at your sides. Curl up to the shoulder and lower slowly. 3 sets of 5 for each arm.\n\n'
+        'Stop if you feel pain or unwell. If you have a health condition or are pregnant, ask your doctor first.',
+    ['nhs-strength'],
+  ),
+  Article(
+    'warm-up',
+    'Warming up and cooling down',
+    ['warm up', 'warmup', 'warm-up', 'warming up', 'cool down', 'cooldown', 'before exercise', 'after exercise', 'before workout', 'after workout'],
+    'Before exercise, warm up for at least 6 minutes. Start by marching on the spot for about 3 minutes, swinging your arms, '
+        'then add small knee bends (no lower than about 10 cm). Before a walk or run, simply start slowly.\n\n'
+        'Afterwards, slow down gradually and take about 5 minutes for gentle stretches.',
+    ['nhs-warmup', 'nhs-stretch'],
+  ),
+  Article(
+    'stretching',
+    'Simple stretches after exercise',
+    ['stretch', 'stretches', 'stretching', 'flexibility', 'hamstring', 'stiff'],
+    'Hold each stretch for 15 to 20 seconds, without bouncing.\n\n'
+        'Buttocks: lie on your back, knees up. Cross one leg over the other thigh, hold the thigh with both hands and pull it towards your chest. Change legs.\n\n'
+        'Back of the thigh: lie on your back and raise one leg. Hold it below the knee and gently pull it towards you, keeping it straight. Change legs.\n\n'
+        'Inner thigh: sit with a straight back and put the soles of your feet together, holding your feet.\n\n'
+        'With an injury, a medical condition or a pregnancy, ask a physiotherapist or doctor which stretches suit you.',
+    ['nhs-stretch'],
+  ),
+  Article(
+    'balanced-plate',
+    'What a balanced day of food looks like',
+    ['balanced diet', 'balanced', 'healthy diet', 'healthy food', 'eat healthy', 'healthy eating', 'my plate', 'cereals', 'millets', 'pulses'],
+    'ICMR-NIN\'s model plate for about 2,000 kcal a day, as raw weights: cereals and millets 250 g, pulses 85 g, vegetables '
+        'including leafy greens 400 g (potato not counted), fruit 100 g, milk or curd 300 ml, nuts and seeds 35 g, and oils and fats 27 g. '
+        'Eggs, fish or meat can replace part of the pulses.\n\n'
+        'Your own needs may be higher or lower than 2,000 kcal: see your daily plan.',
+    ['icmr-plate'],
+  ),
+  Article(
+    'fruit-veg-fibre',
+    'Fruit, vegetables and fibre',
+    ['fruit', 'fruits', 'vegetable', 'vegetables', 'veggies', 'fibre', 'fiber', 'constipation', 'salad'],
+    'WHO advises everyone over 10 to eat at least 400 g of fruit and vegetables a day, not counting potatoes and other starchy roots, '
+        'and at least 25 g of natural fibre. Whole grains, pulses, vegetables, fruit and nuts all give fibre. '
+        'ICMR-NIN\'s plate goes a little higher: 400 g of vegetables and 100 g of fruit. '
+        'Constipation that lasts, or comes with pain or blood, needs a doctor.',
+    ['who-diet', 'icmr-plate'],
+  ),
+  Article(
+    'fats-oils',
+    'Oils, ghee and other fats',
+    ['dietary fat', 'dietary fats', 'cooking oil', 'cooking oils', 'which oil', 'saturated', 'trans fat', 'vanaspati', 'cholesterol', 'fried'],
+    'WHO advises adults to keep total fat to 30% of energy or less, with less than 10% from saturated fat (such as butter, ghee, palm and coconut oil) '
+        'and less than 1% from trans fat. Industrial trans fat is best avoided completely. '
+        'ICMR-NIN\'s plate has about 27 g of oils and fats a day and suggests using different cooking oils.\n\n'
+        'If you have high cholesterol, follow your doctor\'s advice.',
+    ['who-diet', 'icmr-plate'],
+  ),
+  Article(
+    'sleep-tips',
+    'Tips for better sleep',
+    ['sleep better', 'better sleep', 'sleep tips', 'cannot sleep', 'can\'t sleep', 'cant sleep', 'fall asleep', 'insomnia', 'improve my sleep', 'improve sleep'],
+    'Go to bed and get up at the same time every day, weekends too. Keep the bedroom quiet, dark and at a comfortable temperature, '
+        'and keep screens out of it. Avoid large meals, caffeine and alcohol before bed. Being active during the day helps you fall asleep at night.\n\n'
+        'If you often cannot sleep, or you are always tired after enough hours, please see a doctor.',
+    ['cdc-sleep'],
+  ),
+  Article(
     'safety',
     'When to see a doctor',
     ['doctor', 'pain', 'chest', 'dizzy', 'faint', 'emergency', 'injury', 'symptom'],

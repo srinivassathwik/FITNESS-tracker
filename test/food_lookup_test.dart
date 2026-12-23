@@ -68,6 +68,20 @@ void main() {
     expect(ask('I have a desk job').text, contains('sitting'));
   });
 
+  test('guides answer how-to questions, before the general answers', () {
+    final want = {
+      'how to do squats': 'Mini squat', 'strength exercises at home': 'Wall push-up',
+      'how should I warm up before exercise': '6 minutes', 'stretches after a walk': '15 to 20 seconds',
+      'how can I sleep better': 'same time every day', 'what is a balanced diet': '250 g',
+      'how much fruit and vegetables': '400 g', 'is trans fat bad': '1%',
+    };
+    want.forEach((q, a) => expect(ask(q).text, contains(a), reason: q));
+    // older answers stay as they were
+    expect(ask('make me a workout plan').text, contains('Weekly plan'));
+    expect(ask('how much sleep do I need').text, contains('7 or more hours'));
+    expect(ask('squats give me knee pain').text, contains('get medical help'));
+  });
+
   test('unknown food does not invent numbers', () {
     expect(ask('calories in dragonfruit smoothie').text, isNot(contains('per 100 g')));
   });

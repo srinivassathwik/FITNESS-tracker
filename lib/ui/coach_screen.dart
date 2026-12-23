@@ -57,7 +57,7 @@ class _CoachScreenState extends State<CoachScreen> with SingleTickerProviderStat
       if (!mounted || ctx == null) return;
       final still = MediaQuery.of(context).disableAnimations;
       Scrollable.ensureVisible(ctx,
-          duration: still ? Duration.zero : const Duration(milliseconds: 250), curve: Curves.easeOutCubic);
+          duration: still ? Duration.zero : const Duration(milliseconds: 200), curve: Curves.easeOutCubic);
     });
   }
 
@@ -108,7 +108,7 @@ class _CoachScreenState extends State<CoachScreen> with SingleTickerProviderStat
               ]),
             ],
             for (final t in _turns)
-              Semantics(key: t.key, liveRegion: t == _turns.last, child: _TurnView(turn: t)),
+              Semantics(key: t.key, liveRegion: t == _turns.last, child: Appear(child: _TurnView(turn: t))),
           ]),
         ),
       ),

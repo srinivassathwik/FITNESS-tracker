@@ -116,6 +116,10 @@ class AppController extends ChangeNotifier {
       loadError = 'We could not update your steps. ${e is TrackerError ? e.message : ''}'.trim();
     }
     notifyListeners();
+    // Extra, so it runs after the steps are already on screen.
+    final before = usageAlert;
+    await _refreshUsageAlert();
+    if (before != null || usageAlert != null) notifyListeners();
   }
 
   Future<void> _reload() async {
@@ -184,6 +188,35 @@ class AppController extends ChangeNotifier {
   Future<void> dismissSuggestion(String date) async {
     await db.setKv('sleep_dismissed_$date', '1');
     suggestions = suggestions.where((e) => e.$1 != date).toList();
+    notifyListeners();
+  }
+
+  /// Set when today's estimated sensor use passes the limit the person chose.
+  UsageAlert? usageAlert;
+  int usageLimit = defaultUsageLimit;
+
+  Future<void> _refreshUsageAlert() async {
+    try {
+      final saved = await db.getInt('usage_limit', defaultUsageLimit);
+      usageLimit = usageLimits.containsKey(saved) ? saved : defaultUsageLimit;
+      final hidden = await db.getKv('usage_alert_hidden') == dateKey(now);
+      usageAlert = hidden ? null : usageAlertFor(await loadUsage(), usageLimit);
+    } catch (_) {
+      usageAlert = null; // the estimate is extra: never block the steps because of it
+    }
+  }
+
+  Future<void> setUsageLimit(int mah) async {
+    await db.setKv('usage_limit', '$mah');
+    await db.setKv('usage_alert_hidden', ''); // a new limit starts fresh
+    await _refreshUsageAlert();
+    notifyListeners();
+  }
+
+  /// Hides the alert until tomorrow.
+  Future<void> hideUsageAlert() async {
+    await db.setKv('usage_alert_hidden', dateKey(now));
+    usageAlert = null;
     notifyListeners();
   }
 
@@ -333,6 +366,8 @@ class AppController extends ChangeNotifier {
       // nothing to erase on this phone
     }
     suggestions = [];
+    usageAlert = null;
+    usageLimit = defaultUsageLimit;
     sense = {'sleep': true, 'screen': true, 'motion': false, 'light': false, 'gps': true};
     profile = null;
     goal = 8000;

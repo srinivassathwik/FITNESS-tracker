@@ -157,3 +157,17 @@ UsageSummary summarize(UsageRaw raw, DateTime now) {
     todayTotal: totals[6],
   );
 }
+
+/// Daily limits a person can pick for the battery alert, in mAh (0 = no alert).
+const usageLimits = {0: 'Off', 11: '0.25%', 23: '0.5%', 45: '1%'};
+const defaultUsageLimit = 23;
+
+class UsageAlert {
+  const UsageAlert(this.totalMah, this.top);
+  final double totalMah;
+  final SensorRow top; // the sensor that used the most today
+}
+
+/// Non-null when today's estimate for all sensors together has passed [limitMah].
+UsageAlert? usageAlertFor(UsageSummary u, int limitMah) =>
+    limitMah <= 0 || u.rows.isEmpty || u.todayTotal < limitMah ? null : UsageAlert(u.todayTotal, u.rows.first);

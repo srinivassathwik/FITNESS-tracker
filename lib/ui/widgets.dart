@@ -578,3 +578,22 @@ class LogoPainter extends CustomPainter {
   @override
   bool shouldRepaint(LogoPainter o) => false;
 }
+
+/// Brings new content in with a short fade and an 8 px rise (200 ms, ease-out).
+/// Shows it at once when the phone is set to reduce animations.
+class Appear extends StatelessWidget {
+  const Appear({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.of(context).disableAnimations) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOutCubic,
+      child: child,
+      builder: (_, v, child) =>
+          Opacity(opacity: v, child: Transform.translate(offset: Offset(0, 8 * (1 - v)), child: child)),
+    );
+  }
+}

@@ -101,6 +101,8 @@ class _SensorsScreenState extends State<SensorsScreen> {
             const SizedBox(height: 10),
             _rankCard(p, u),
           ],
+          const SizedBox(height: 10),
+          _limitCard(p),
           const SizedBox(height: 8),
           SectionTitle('Sleep detection'),
           AppCard(
@@ -186,6 +188,29 @@ class _SensorsScreenState extends State<SensorsScreen> {
     );
   }
 
+  /// When to warn on the Today screen.
+  Widget _limitCard(Pal p) {
+    final c = widget.c;
+    return AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Battery alert',
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, letterSpacing: -0.2, color: p.text)),
+        const SizedBox(height: 2),
+        Text('Show a warning on the Today screen when all sensors together use more than this share of a battery in a day.',
+            style: TextStyle(color: p.muted, fontSize: 13, height: 1.35)),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, children: [
+          for (final e in usageLimits.entries)
+            ChoiceChip(
+              label: Text(e.value),
+              selected: c.usageLimit == e.key,
+              onSelected: (_) => c.setUsageLimit(e.key),
+            ),
+        ]),
+      ]),
+    );
+  }
+
   /// Which sensor uses the most: one bar per sensor, biggest first.
   Widget _rankCard(Pal p, UsageSummary u) {
     final rows = [...u.rows.where((r) => r.present)]..sort((a, b) => b.mahWeek.compareTo(a.mahWeek));
@@ -262,12 +287,20 @@ class _SensorsScreenState extends State<SensorsScreen> {
             if (!present)
               Text('This phone does not have this sensor.', style: TextStyle(color: p.muted, fontSize: 13))
             else if (row != null)
-              Wrap(spacing: 8, runSpacing: 6, children: [
-                Pill(icon: Icons.battery_5_bar_outlined, text: '${levelLabel(row.level)} battery use', color: color),
-                Pill(
-                    icon: Icons.schedule,
-                    text: '${row.hoursToday.toStringAsFixed(1)} h on today  ·  ${row.mahToday.toStringAsFixed(1)} mAh',
-                    color: p.sky),
+              Row(children: [
+                Icon(Icons.battery_5_bar_outlined, size: 18, color: color),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(children: [
+                      TextSpan(
+                          text: '${levelLabel(row.level)} use today',
+                          style: TextStyle(color: p.text, fontWeight: FontWeight.w700)),
+                      TextSpan(text: ': ${row.mahToday.toStringAsFixed(1)} mAh in ${row.hoursToday.toStringAsFixed(1)} h'),
+                    ]),
+                    style: TextStyle(color: p.muted, fontSize: 13),
+                  ),
+                ),
               ]),
           ]),
         ),

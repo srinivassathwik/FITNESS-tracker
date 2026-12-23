@@ -54,7 +54,7 @@ class SleepScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
           for (final (date, sug) in c.suggestions) ...[
-            _SuggestionCard(c: c, date: date, s: sug),
+            Appear(key: ValueKey(date), child: _SuggestionCard(c: c, date: date, s: sug)),
             const SizedBox(height: 10),
           ],
           if (r != null) _ReadinessCard(r: r) else if (!c.suggestions.any((s) => s.$1 == dateKey(now)))
@@ -179,7 +179,7 @@ class _SuggestionCard extends StatelessWidget {
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Icon(Icons.auto_awesome, size: 18, color: p.violet),
+          Icon(Icons.bedtime_outlined, size: 18, color: p.violet),
           const SizedBox(width: 6),
           Expanded(child: Text('Looks like you slept', style: TextStyle(color: p.muted, fontWeight: FontWeight.w600))),
           TextButton(onPressed: () => c.dismissSuggestion(date), child: const Text('Not right')),

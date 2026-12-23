@@ -50,13 +50,13 @@ You get a 7-night chart and a **readiness score** (60% sleep, 40% yesterday's ac
 ### Coach
 - **Your daily plan**: calories, protein and water for your body, with your BMI. It uses the Mifflin-St Jeor equation, activity from your average steps, Asian BMI cut-offs (23 and 25), and a calorie floor of 1,200 (women) or 1,500 (men). Targets are never given if a safety rule applies (under 18, pregnancy or breastfeeding, a long-term condition, an eating-disorder history, or underweight with a weight-loss goal).
 - **Ask**: tap a question, or type your own in the box at the bottom. The screen moves to your answer by itself. You can also ask about foods, for example "protein in paneer" or "calories in roti". Answers come only from the built-in library and your own numbers. If the library has no answer, the coach says so instead of guessing.
-- **Learn**: 16 short articles and a table of 64 foods, each listing its sources.
+- **Learn**: 23 short articles, including step-by-step strength exercises, warm-up, stretches, a balanced plate and sleep tips, and a table of 64 foods, each listing its sources.
 - Food values are **approximate typical values per 100 g**. Packaged food labels are more exact.
 - The coach gives general information. It is not a doctor.
 
 ### Settings
 - Step counting switch, accuracy check, keep-running permission.
-- **Sensors and battery**: what each sensor is for, a switch for each one, a chart of the last 7 days, and a ranking of which sensor uses the most.
+- **Sensors and battery**: what each sensor is for, a switch for each one, a chart of the last 7 days, and a ranking of which sensor uses the most. **Battery alert**: pick a daily limit (0.25%, 0.5%, 1% or Off). When the sensors pass it, a warning appears on the Today screen when you open the app, naming the sensor that used the most.
 - **Safety and how it works**: the safety note and common questions.
 - Daily goal (the app suggests a goal after 7 days of data).
 - Edit your profile.
@@ -92,7 +92,8 @@ I tested the logic, screens and build on a computer. Real walking and background
 | 17 | Switch GPS off, record a 2-minute workout | No location pop-up; time and steps are saved, no route |
 | 18 | Coach: type a question on the phone keyboard | The answer is on screen at once, no scrolling |
 | 19 | Install this version over the old one | Your old steps and workouts are still there |
-| 20 | Battery check after a day | Look at Android battery usage; NadavaRa should be low |
+| 20 | Sensors and battery: set the alert to 0.25%, record a 30-minute GPS workout, reopen the app | A battery warning shows on Today and names GPS |
+| 21 | Battery check after a day | Look at Android battery usage; NadavaRa should be low |
 
 If a test fails, note the phone model, Android version and what happened.
 
@@ -132,7 +133,7 @@ You do not need this to use the app; it is for rebuilding or changing it.
 2. Open a terminal in the project folder (`fit`).
 3. `flutter pub get`
 4. `flutter analyze lib test` (expect "No issues found")
-5. `flutter test` (expect all tests passed, 300 of them). For the Android service: `cd android`, then `gradlew :app:testDebugUnitTest` (13 tests)
+5. `flutter test` (expect all tests passed, 308 of them). For the Android service: `cd android`, then `gradlew :app:testDebugUnitTest` (13 tests)
 6. `flutter build apk --release`. The APK is in `build/app/outputs/flutter-apk/app-release.apk`.
 
 Signing: the file `android/key.properties` and the key file `android/app/nadavara-release.jks` sign your app. If maven.org is slow or blocked, add a Maven mirror in `~/.gradle/init.d`.
@@ -163,4 +164,7 @@ Android developer verification: Google is rolling out a rule that apps installed
 - WHO 2004 Lancet expert consultation: BMI cut-offs for Asians.
 - Mifflin et al. 1990: resting energy equation.
 - Compendium of Physical Activities: MET values for walking, running, hiking and cycling.
+- NHS (UK): strength exercises, warm-up and stretches.
+- WHO healthy diet fact sheet; ICMR-NIN My Plate for the Day.
+- CDC: tips for good sleep.
 - Food values: approximate typical values per 100 g.

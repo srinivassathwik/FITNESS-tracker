@@ -20,11 +20,13 @@ const suggestedQuestions = <String>[
   'How many calories should I eat?',
   'How much protein do I need?',
   'How much protein is in paneer?',
+  'Show me strength exercises at home',
   'How many steps should I walk?',
   'Make me a meal plan',
   'Make me a workout plan',
   'How much water should I drink?',
   'How much sleep do I need?',
+  'How can I sleep better?',
   'What is my BMI?',
 ];
 
@@ -104,6 +106,11 @@ CoachReply askCoach(
       }
       return CoachReply(extra.isEmpty ? a.body : '${a.body}\n\n$extra', a.sourceIds);
     }
+  }
+  // "How do I ..." guides are more specific than the general answers below.
+  for (final id in ['strength-home', 'warm-up', 'stretching', 'sleep-tips', 'fats-oils']) {
+    final a = _article(id);
+    if (_any(q, a.keywords)) return CoachReply(a.body, a.sourceIds);
   }
   if (_any(q, ['meal plan', 'diet plan', 'what to eat', 'what should i eat', 'food plan', 'menu'])) {
     if (plan.targetBlocked) return CoachReply(_blockedText(plan), []);

@@ -2,9 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/controller.dart';
 import '../domain/insights.dart';
+import '../domain/sensor_usage.dart';
 import '../domain/step_log.dart';
 import '../platform/tracker.dart';
 import 'common.dart';
+import 'sensors_screen.dart';
 import 'settings_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -73,6 +75,10 @@ class TodayScreen extends StatelessWidget {
             ],
             _TrackingCard(c: c),
             const SizedBox(height: 14),
+            if (c.usageAlert case final a?) ...[
+              Appear(child: _UsageAlertCard(c: c, a: a)),
+              const SizedBox(height: 14),
+            ],
             if (c.loading)
               const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
             else ...[
@@ -89,6 +95,43 @@ class TodayScreen extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// "Your sensors used more than you allow": names the sensor and opens the switches.
+class _UsageAlertCard extends StatelessWidget {
+  const _UsageAlertCard({required this.c, required this.a});
+  final AppController c;
+  final UsageAlert a;
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final pct = (a.totalMah / typicalBatteryMah * 100).toStringAsFixed(1);
+    return AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(Icons.battery_alert_outlined, color: p.warn),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text('Sensors are using more battery today',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: p.text)),
+          ),
+        ]),
+        const SizedBox(height: 6),
+        Text('About ${a.totalMah.toStringAsFixed(0)} mAh so far, roughly $pct% of a battery. '
+            'Most of it is ${a.top.label}: ${a.top.mahToday.toStringAsFixed(0)} mAh. This is an estimate.',
+            style: TextStyle(color: p.muted, height: 1.4)),
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, children: [
+          FilledButton(
+            onPressed: () =>
+                Navigator.push(context, MaterialPageRoute<void>(builder: (_) => SensorsScreen(c: c))),
+            child: const Text('See sensors'),
+          ),
+          TextButton(onPressed: c.hideUsageAlert, child: const Text('Hide for today')),
+        ]),
+      ]),
     );
   }
 }

@@ -159,11 +159,12 @@ void main() {
       final c = await boot(t, theme: s, data: false, tr: tr);
       await t.runAsync(c.sync);
       await settle(t);
+      await shot(t, 'n_today_$s');
       await tab(t, 'Sleep');
       await shot(t, 'n_sleep_$s');
       await tab(t, 'Coach');
       await shot(t, 'n_coach_start_$s');
-      await t.tap(find.text('How many calories should I eat?'));
+      await t.tap(find.text('Show me strength exercises at home'));
       await settle(t);
       await settle(t);
       await shot(t, 'n_coach_answer_$s');
@@ -174,7 +175,7 @@ void main() {
       await t.tap(find.text('Sensors and battery'));
       await settle(t);
       await shot(t, 'n_sensors_$s');
-      await t.drag(find.byType(ListView).last, const Offset(0, -620));
+      await t.drag(find.byType(ListView).last, const Offset(0, -900));
       await settle(t);
       await shot(t, 'n_sensors2_$s');
       await t.tap(find.byTooltip('Back'));

@@ -7,7 +7,7 @@ Every statement here must stay true to the app. tests check the permission claim
 """
 
 NAME = 'NadavaRa'
-VERSION = '1.1.0'
+VERSION = '1.1.1'
 TAGLINE = 'Free offline step counter with a built-in health coach for Android'
 SHORT = ('NadavaRa is a free Android step counter, activity tracker and offline diet and fitness coach. '
          'It has no internet permission, no account and no ads, so your data stays on your phone.')
@@ -55,7 +55,7 @@ FAQ = [
     ('How accurate is the step count?',
      'About as accurate as your phone\'s own step sensor. No phone counts perfectly: where you carry it, how you walk and the phone model all matter. The accuracy check in Settings lets you walk a short distance and tune your stride length.'),
     ('Does NadavaRa drain the battery?',
-     'It is designed to use very little. It relies on the phone\'s low-power step chip and saves readings in batches. Optional sensors (motion and light) are off by default, and the Sensors and battery screen shows an estimate of what each one uses so you can switch off any you do not need.'),
+     'It is designed to use very little. It relies on the phone\'s low-power step chip and saves readings in batches. Optional sensors (motion and light) are off by default, and the Sensors and battery screen shows an estimate of what each one uses so you can switch off any you do not need. A warning appears on the Today screen when they pass a daily limit you choose.'),
     ('How does sleep detection work?',
      'Phones cannot truly measure sleep, so NadavaRa makes an estimate. It looks for a long quiet stretch of at least three hours with the screen off and almost no steps (a quick look at the phone or a bathroom trip is allowed), with optional help from the motion and light sensors. It then suggests a bedtime and wake time. It goes into your sleep history only when you tap Save, and you can change or dismiss the suggestion. It cannot tell sleep stages.'),
     ('Which sensor does what?',

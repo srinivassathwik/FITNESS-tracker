@@ -28,6 +28,12 @@ const sources = <String, Source>{
       'Watson NF et al., Sleep 2015;38(6):843-844 (AASM and SRS consensus: 7 or more hours for adults)'),
   'who-sugar': Source('who-sugar',
       'WHO guideline: sugars intake for adults and children, 2015'),
+  'nhs-strength': Source('nhs-strength', 'NHS (UK), Strength exercises'),
+  'nhs-warmup': Source('nhs-warmup', 'NHS (UK), How to warm up before exercising'),
+  'nhs-stretch': Source('nhs-stretch', 'NHS (UK), How to stretch after exercising'),
+  'who-diet': Source('who-diet', 'WHO, Healthy diet fact sheet'),
+  'icmr-plate': Source('icmr-plate', 'ICMR-NIN, My Plate for the Day (about 2,000 kcal)'),
+  'cdc-sleep': Source('cdc-sleep', 'CDC (USA), Tips for Good Sleep'),
   'foods-approx': Source('foods-approx',
       'Approximate typical values per 100 g (USDA-style reference values). Real foods vary; the packet label or IFCT 2017 tables are more exact.'),
 };
