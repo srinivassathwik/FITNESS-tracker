@@ -133,7 +133,7 @@ You do not need this to use the app; it is for rebuilding or changing it.
 2. Open a terminal in the project folder (`fit`).
 3. `flutter pub get`
 4. `flutter analyze lib test` (expect "No issues found")
-5. `flutter test` (expect all tests passed, 311 of them). For the Android service: `cd android`, then `gradlew :app:testDebugUnitTest` (15 tests)
+5. `flutter test` (expect all tests passed, 317 of them). For the Android service: `cd android`, then `gradlew :app:testDebugUnitTest` (15 tests)
 6. `flutter build apk --release`. The APK is in `build/app/outputs/flutter-apk/app-release.apk`.
 
 Signing: the file `android/key.properties` and the key file `android/app/nadavara-release.jks` sign your app. If maven.org is slow or blocked, add a Maven mirror in `~/.gradle/init.d`.
