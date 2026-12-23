@@ -6,13 +6,13 @@ NadavaRa (Telugu for "walk") is a free step tracker and health coach for Android
 
 ## Part 1. Install it on your phone (5 minutes)
 
-1. Copy `NadavaRa-arm64.apk` to your phone (18 MB, right for almost every phone made since about 2017; if Android says it is not compatible, use `NadavaRa-universal.apk`, 52 MB, which fits every phone) (USB cable, WhatsApp to yourself, Google Drive, or email).
+1. Copy `NadavaRa-universal.apk` to your phone (52 MB, works on every phone). `NadavaRa-arm64.apk` is the same app in a smaller file (18 MB) for most newer phones (USB cable, WhatsApp to yourself, Google Drive, or email).
 2. On the phone, open the file from Files or Downloads.
 3. Android will say "For your security, your phone isn't allowed to install unknown apps from this source." Tap **Settings**, switch on **Allow from this source**, then go back.
 4. Tap **Install**. If Play Protect says "Unknown developer" or "App not scanned", tap **More details**, then **Install anyway**. This message appears for every app that does not come from the Play Store. The app is signed with your own key, and you can check that the app has no internet permission (see Part 7).
 5. Tap **Open**.
 
-**Updating from an older version:** install the new file over the old one, do not uninstall first (uninstalling deletes your data). Use the same kind of file as before: arm64 over arm64, or universal over universal.
+**Updating from an older version:** install the new file over the old one, do not uninstall first. Android replaces the app and keeps your data. From 1.1.2 you can switch freely between the small and the universal file. (Up to 1.1.1, installing universal over the small one was refused. That was a numbering mistake in the files, now fixed.)
 
 Requirements: Android 9 or newer, and a phone with a hardware step counter (most phones made after 2015 have one). If your phone has none, the app tells you so and still gives you GPS workouts and the coach.
 
@@ -91,7 +91,7 @@ I tested the logic, screens and build on a computer. Real walking and background
 | 16 | Settings, then Sensors and battery, after a day | Each sensor shows hours and an estimate; the ranking chart is filled in |
 | 17 | Switch GPS off, record a 2-minute workout | No location pop-up; time and steps are saved, no route |
 | 18 | Coach: type a question on the phone keyboard | The answer is on screen at once, no scrolling |
-| 19 | Install this version over the old one | Your old steps and workouts are still there |
+| 19 | Install this version over the old one without uninstalling, then switch: install the other file (small or universal) over it | Both install. Your old steps and workouts are still there, and counting continues |
 | 20 | Sensors and battery: set the alert to 0.25%, record a 30-minute GPS workout, reopen the app | A battery warning shows on Today and names GPS |
 | 21 | Battery check after a day | Look at Android battery usage; NadavaRa should be low |
 
@@ -110,7 +110,7 @@ See dontkillmyapp.com for your brand.
 - All data lives in a database on your phone. Nothing is sent anywhere.
 - The app has **no internet permission**. You can confirm this: Settings, Apps, NadavaRa, Permissions shows only Physical activity, Notifications and Location (Location is used only while a workout is recording).
 - Android cloud backup and phone-to-phone transfer are switched off for this app, so your data does not leave even through those.
-- **The catch**: uninstalling the app deletes your data. Export a CSV first if you want to keep it.
+- **The catch**: uninstalling the app deletes your data. On many phones Android first asks whether to keep the app data: tick it if you plan to reinstall. Export a CSV first if you want to keep it.
 
 ## Part 8. What it does not do (v1)
 
@@ -133,7 +133,7 @@ You do not need this to use the app; it is for rebuilding or changing it.
 2. Open a terminal in the project folder (`fit`).
 3. `flutter pub get`
 4. `flutter analyze lib test` (expect "No issues found")
-5. `flutter test` (expect all tests passed, 308 of them). For the Android service: `cd android`, then `gradlew :app:testDebugUnitTest` (13 tests)
+5. `flutter test` (expect all tests passed, 311 of them). For the Android service: `cd android`, then `gradlew :app:testDebugUnitTest` (15 tests)
 6. `flutter build apk --release`. The APK is in `build/app/outputs/flutter-apk/app-release.apk`.
 
 Signing: the file `android/key.properties` and the key file `android/app/nadavara-release.jks` sign your app. If maven.org is slow or blocked, add a Maven mirror in `~/.gradle/init.d`.

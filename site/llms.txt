@@ -2,7 +2,7 @@
 
 > NadavaRa is a free Android step counter, activity tracker and offline diet and fitness coach. It has no internet permission, no account and no ads, so your data stays on your phone.
 
-NadavaRa is a free Android app (free offline step counter with a built-in health coach for android). Version 1.1.1, Android 9 or newer. Download: https://srinivassathwik.github.io/nadavara/
+NadavaRa is a free Android app (free offline step counter with a built-in health coach for android). Version 1.1.2, Android 9 or newer. Download: https://srinivassathwik.github.io/nadavara/
 
 ## Key facts
 - Price: free. No ads, no account, no subscription.
@@ -65,13 +65,19 @@ No. The coach is a set of rules and a built-in library of foods and short articl
 No. It gives general fitness and nutrition information and does not replace a doctor or dietitian. Stop exercising and get medical help if you have chest pain, severe breathlessness or fainting.
 
 ### Which Android versions are supported?
-Android 9 or newer. If Android says the file is not compatible with your phone, use the universal version.
+Android 9 or newer. The main download works on every one of these phones. The smaller download is for 64-bit phones, which is most phones sold in recent years.
+
+### How do I update NadavaRa without losing my data?
+Download the new version and install it over the old one. Do not uninstall first. Android replaces the app and keeps your steps, workouts, sleep and settings. You can switch between the main and the smaller download at any time.
+
+### What if Android says "App not installed" when I update?
+Check that you opened the newest file, because an older download in your Downloads folder cannot replace a newer app. Also check that the phone has free space. Versions 1.1.1 and older could refuse the update when switching from the smaller to the universal download. Version 1.1.2 fixes this. Before you uninstall anything, export your data from Settings.
 
 ### Why does Android warn me when I install it?
 Android shows a warning for any app installed outside the Play Store. Choose More details, then Install anyway. To be sure the file is genuine, compare its SHA-256 fingerprint with the one shown on the download page.
 
 ### How do I delete my data?
-Open Settings and choose Delete all my data, or uninstall the app. Because nothing is stored in the cloud, deleting it on your phone removes it everywhere.
+Open Settings and choose Delete all my data, or uninstall the app (if Android offers to keep the app data, leave that box empty). Because nothing is stored in the cloud, deleting it on your phone removes it everywhere.
 
 ### Can I move my data to a new phone?
 Cloud backup is off on purpose, so data does not move by itself. Use Settings, then Export my data (CSV), to save a copy before you switch phones.

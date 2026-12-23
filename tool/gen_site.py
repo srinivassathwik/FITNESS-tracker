@@ -46,14 +46,14 @@ app_ld = {
     'operatingSystem': 'Android 9 or later', 'softwareVersion': C.VERSION,
     'inLanguage': 'en', 'isAccessibleForFree': True, 'url': URL,
     'image': URL + 'og-image.png', 'dateModified': TODAY,
-    'downloadUrl': URL + 'NadavaRa-arm64.apk',
+    'downloadUrl': URL + 'NadavaRa-universal.apk',
     'offers': {'@type': 'Offer', 'price': '0', 'priceCurrency': 'INR', 'availability': 'https://schema.org/InStock'},
     'featureList': ['Background step counting with an on/off switch', 'Daily, weekly and monthly charts',
                     'GPS walk and workout recording', 'Sleep and weight tracking', 'Offline diet and fitness coach',
                     'Per-sensor switches with battery use estimates', 'No internet permission, no account, no ads'],
     'permissions': 'Physical activity, notifications, location (workouts only), foreground service, start at boot',
 }
-if arm: app_ld['fileSize'] = mb(arm[1])
+if uni: app_ld['fileSize'] = mb(uni[1])
 faq_ld = {'@context': 'https://schema.org', '@type': 'FAQPage',
           'mainEntity': [{'@type': 'Question', 'name': q, 'acceptedAnswer': {'@type': 'Answer', 'text': x}} for q, x in C.FAQ]}
 how_ld = {'@context': 'https://schema.org', '@type': 'HowTo', 'name': 'How to install NadavaRa on Android',
@@ -69,11 +69,11 @@ def ld(o): return '<script type="application/ld+json">' + json.dumps(o, ensure_a
 def sums():
     if not (arm or uni): return ''
     rows = ''
-    if arm: rows += f'<tr><th scope="row">NadavaRa-arm64.apk</th><td>{mb(arm[1])}</td><td><code>{arm[0]}</code></td></tr>'
-    if uni: rows += f'<tr><th scope="row">NadavaRa-universal.apk</th><td>{mb(uni[1])}</td><td><code>{uni[0]}</code></td></tr>'
+    if uni: rows += f'<tr><th scope="row">Main download (all phones)</th><td>{mb(uni[1])}</td><td><code>{uni[0]}</code></td></tr>'
+    if arm: rows += f'<tr><th scope="row">Smaller download</th><td>{mb(arm[1])}</td><td><code>{arm[0]}</code></td></tr>'
     return ('<section class="card" id="verify"><h2>Check your download is genuine</h2>'
-            '<p>Each file has a unique SHA-256 fingerprint. On a computer, run <code>certutil -hashfile NadavaRa-arm64.apk SHA256</code> '
-            '(Windows) or <code>sha256sum NadavaRa-arm64.apk</code> (Mac, Linux) and compare. If they differ, do not install it.</p>'
+            f'<p>Each file has a unique SHA-256 fingerprint. On a computer, run <code>certutil -hashfile NadavaRa-{C.VERSION}.apk SHA256</code> '
+            f'(Windows) or <code>sha256sum NadavaRa-{C.VERSION}.apk</code> (Mac, Linux) and compare. If they differ, do not install it.</p>'
             '<div class="scroll"><table><thead><tr><th scope="col">File</th><th scope="col">Size</th><th scope="col">SHA-256</th></tr></thead><tbody>'
             + rows + '</tbody></table></div></section>')
 
@@ -122,6 +122,11 @@ main{{max-width:720px;margin:0 auto;padding:28px 18px 56px}}
 h1{{margin:16px 0 6px;font-size:clamp(26px,6vw,36px);letter-spacing:-.5px;line-height:1.15}}
 .hero p{{margin:0 0 20px;opacity:.92}}
 .btn{{display:inline-block;background:#fff;color:#0a4f4a;font-weight:800;padding:16px 28px;border-radius:16px;text-decoration:none;font-size:18px}}
+
+.dl{{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}}
+.btn span{{display:block;font-size:14px;font-weight:600;margin-top:2px}}
+.btn.alt{{background:transparent;color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.75)}}
+@media(max-width:600px){{.dl .btn{{width:100%}}}}
 .btn:focus-visible,a:focus-visible,summary:focus-visible{{outline:3px solid #f59e0b;outline-offset:2px}}
 .small{{font-size:13px;opacity:.9;margin-top:12px}}.small a{{color:#fff}}
 .card{{background:var(--c);border-radius:20px;padding:20px;margin-top:16px;box-shadow:0 6px 20px rgba(11,59,54,.07)}}
@@ -143,9 +148,13 @@ footer{{margin-top:24px;text-align:center;color:var(--m);font-size:13px}}
 <header class="hero"><img src="logo.png" width="96" height="96" alt="NadavaRa logo">
 <h1>NadavaRa: free step counter and health coach for Android</h1>
 <p>No internet permission, no account, no ads.<br>Your data never leaves your phone.</p>
-<a class="btn" href="NadavaRa-arm64.apk" download>Download for Android</a>
-<div class="small">Version {C.VERSION} &middot; {size_txt} &middot; Android 9 or newer<br>
-If Android says it is not compatible, <a href="NadavaRa-universal.apk" download>get the universal version ({uni_txt})</a>.</div></header>
+<div class="dl">
+<a class="btn" href="NadavaRa-universal.apk?v={C.VERSION}" download="NadavaRa-{C.VERSION}.apk">Download for Android<span>Works on all phones &middot; {uni_txt}</span></a>
+<a class="btn alt" href="NadavaRa-arm64.apk?v={C.VERSION}" download="NadavaRa-{C.VERSION}-small.apk">Smaller download<span>For most newer phones &middot; {size_txt}</span></a>
+</div>
+<div class="small">Version {C.VERSION} &middot; Android 9 or newer<br>
+Not sure? Choose the first one. Both are the same app.<br>
+<strong>Updating? Install over the old app. Do not uninstall, and your data stays.</strong></div></header>
 
 <section class="card" id="what"><h2>What is NadavaRa?</h2>
 <p class="answer">{e(C.SHORT)}</p>
@@ -178,7 +187,8 @@ If Android says it is not compatible, <a href="NadavaRa-universal.apk" download>
 <section class="card" id="faq"><h2>Frequently asked questions</h2>{faq_html}</section>
 
 <section class="card" id="limits"><h2>Good to know</h2><ul>
-<li>Uninstalling the app deletes its data. Use Settings, then Export, first.</li>
+<li>To update, install the new version over the old one. Your data stays.</li>
+<li>Uninstalling removes the app&rsquo;s data unless Android offers to keep it and you agree. Use Settings, then Export, first.</li>
 <li>Sleep detection is an estimate and cannot tell sleep stages.</li>
 <li>Food values are approximate. The coach gives general information, not medical advice.</li></ul></section>
 

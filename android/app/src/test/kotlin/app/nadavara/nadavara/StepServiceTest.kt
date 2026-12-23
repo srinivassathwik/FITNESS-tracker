@@ -189,6 +189,26 @@ class StepServiceTest {
         assertNull(Store.readUsage(app)["light"])
     }
 
+    /** Exactly what version 1.0 left on the phone: must survive an update untouched. */
+    @Test fun updateFromVersion1KeepsReadingsAndResumesCounting() {
+        app.getSharedPreferences("nadavara_native", Context.MODE_PRIVATE).edit()
+            .putBoolean("tracking_on", true).putBoolean("asked_activity", true)
+            .putString("snaps", "1000,500;2000,650").commit()
+        BootReceiver().onReceive(app, Intent(Intent.ACTION_MY_PACKAGE_REPLACED))
+        assertEquals(StepService::class.java.name, shadowOf(app).nextStartedService.component!!.className)
+        val c = start()
+        c.get().onSensorChanged(event(step, 700f))
+        assertEquals(listOf(500L, 650L, 700L), Store.readSnapshots(app).map { it[1] })
+        assertTrue(Store.wasAsked(app, "activity"))
+        assertTrue(Store.getSense(app, "gps"))
+        c.destroy()
+    }
+
+    @Test fun updateDoesNotStartCountingWhenItWasOff() {
+        BootReceiver().onReceive(app, Intent(Intent.ACTION_MY_PACKAGE_REPLACED))
+        assertNull(shadowOf(app).nextStartedService)
+    }
+
     @Test fun signalLogStaysBounded() {
         for (i in 1..6100) Store.addSignal(app, "$i,0")
         val s = Store.readSignals(app)
