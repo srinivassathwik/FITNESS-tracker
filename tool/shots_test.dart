@@ -188,6 +188,21 @@ void main() {
     });
   }
 
+  for (final th in ['light', 'dark']) {
+    testWidgets('odd day $th', (t) async {
+      final c = await boot(t, theme: th, data: false);
+      await t.runAsync(() async {
+        await c.db.applyStepResult(StepLogResult({'2026-12-20': 155832}, {'2026-12-20': 60}, null));
+        await c.sync();
+      });
+      await settle(t);
+      await shot(t, 'n_odd_day_$th');
+      await t.tap(find.text('Correct it'));
+      await settle(t);
+      await shot(t, 'n_odd_fix_$th');
+    });
+  }
+
   testWidgets('empty and onboarding', (t) async {
     await boot(t, onboarded: false, data: false);
     await shot(t, 'onboarding_welcome');

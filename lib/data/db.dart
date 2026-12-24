@@ -101,44 +101,78 @@ class AppDb {
   /// in one transaction so a crash can never double count.
   Future<void> applyStepResult(StepLogResult r) async {
     await _db.transaction((txn) async {
+      final save = txn.batch(); // everything in one go
       for (final e in r.steps.entries) {
-        await txn.rawInsert(
+        save.rawInsert(
             'INSERT INTO days(date, steps, active_sec) VALUES(?, ?, 0) '
             'ON CONFLICT(date) DO UPDATE SET steps = steps + excluded.steps',
             [e.key, e.value]);
       }
       for (final e in r.activeSeconds.entries) {
-        await txn.rawInsert(
+        save.rawInsert(
             'INSERT INTO days(date, steps, active_sec) VALUES(?, 0, ?) '
             'ON CONFLICT(date) DO UPDATE SET active_sec = active_sec + excluded.active_sec',
             [e.key, e.value]);
       }
-      final last = r.last;
+      void put(String k, String? v) => v == null
+          ? save.delete('kv', where: 'k = ?', whereArgs: [k])
+          : save.insert('kv', {'k': k, 'v': v}, conflictAlgorithm: ConflictAlgorithm.replace);
+      final last = r.last, low = r.low, before = r.before;
       if (last != null) {
-        await txn.insert('kv', {'k': 'last_snap', 'v': '${last.tMs},${last.counter}'},
-            conflictAlgorithm: ConflictAlgorithm.replace);
-        await txn.insert('kv', {'k': 'step_allowance', 'v': '${r.allowance}'},
-            conflictAlgorithm: ConflictAlgorithm.replace);
+        put('last_snap', _snapText(last));
+        put('step_allowance', '${r.allowance}');
       }
+      put('step_low', low == null ? null : _snapText(low));
+      put('step_before', before == null ? null : _snapText(before));
+      put('step_added', before == null ? null : '${r.addedSince}');
+      if (r.trace.isNotEmpty) {
+        final old = await txn.query('kv', where: 'k = ?', whereArgs: ['step_trace']);
+        final lines = [if (old.isNotEmpty) ...(old.first['v'] as String).split('\n'), ...r.trace];
+        put('step_trace', (lines.length > maxTrace ? lines.sublist(lines.length - maxTrace) : lines).join('\n'));
+      }
+      await save.commit(noResult: true);
     });
   }
 
   /// See [StepLogResult.allowance].
   Future<int> stepAllowance() => getInt('step_allowance', 0);
 
-  Future<Snapshot?> lastSnapshot() async {
-    final s = await getKv('last_snap');
-    if (s == null) return null;
-    final p = s.split(',');
-    if (p.length != 2) return null;
+  /// How many readings the step report keeps.
+  static const maxTrace = 400;
+
+  static String _snapText(Snapshot s) => s.boot == null && s.upMs == null
+      ? '${s.tMs},${s.counter}'
+      : '${s.tMs},${s.counter},${s.boot ?? ''},${s.upMs ?? ''}';
+
+  Future<Snapshot?> _snap(String key) async {
+    final p = (await getKv(key))?.split(',');
+    if (p == null || p.length < 2) return null;
     final t = int.tryParse(p[0]), c = int.tryParse(p[1]);
     if (t == null || c == null) return null;
-    return Snapshot(t, c);
+    return Snapshot(t, c, p.length > 2 ? int.tryParse(p[2]) : null, p.length > 3 ? int.tryParse(p[3]) : null);
   }
+
+  Future<Snapshot?> lastSnapshot() => _snap('last_snap');
+
+  /// See [StepLogResult.low].
+  Future<Snapshot?> lowSnapshot() => _snap('step_low');
+
+  /// See [StepLogResult.before].
+  Future<Snapshot?> beforeSnapshot() => _snap('step_before');
+  Future<int> stepsAddedSince() => getInt('step_added', 0);
+
+  /// The last readings and what was done with each, newest last.
+  Future<String> stepTrace() async => await getKv('step_trace') ?? '';
+
+  /// Replaces the total of one day, after the person corrected it.
+  Future<void> setDaySteps(String date, int steps) =>
+      _db.update('days', {'steps': steps}, where: 'date = ?', whereArgs: [date]);
 
   /// Forget the last snapshot so the next one starts a new baseline. Used when
   /// tracking is switched off, so steps taken while off are not counted later.
-  Future<void> clearLastSnapshot() => _db.delete('kv', where: 'k = ?', whereArgs: ['last_snap']);
+  Future<void> clearLastSnapshot() =>
+      _db.delete('kv', where: 'k IN (?, ?, ?, ?, ?)',
+          whereArgs: ['last_snap', 'step_low', 'step_before', 'step_added', 'step_allowance']);
 
   /// Steps per day for dates from [fromKey] to [toKey] inclusive.
   Future<Map<String, int>> stepsBetween(String fromKey, String toKey) async {

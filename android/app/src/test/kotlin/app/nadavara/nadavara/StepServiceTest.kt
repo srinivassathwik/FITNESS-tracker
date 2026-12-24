@@ -275,6 +275,34 @@ class StepServiceTest {
         assertNull(shadowOf(app).nextStartedService) // off stays off
     }
 
+    @Test fun aFalseZeroIsNeverSaved() {
+        val c = start()
+        c.get().onSensorChanged(event(step, 0f))
+        c.get().onFlushCompleted(step)
+        assertTrue(Store.readSnapshots(app).isEmpty())
+        c.get().onSensorChanged(event(step, 155700f))
+        c.get().onSensorChanged(event(step, 0f))
+        c.get().onFlushCompleted(step)
+        assertEquals(setOf(155700L), saved().toSet())
+        c.destroy()
+    }
+
+    @Test fun everyReadingCarriesTheRestartNumber() {
+        android.provider.Settings.Global.putInt(app.contentResolver, android.provider.Settings.Global.BOOT_COUNT, 41)
+        val c = start()
+        c.get().onSensorChanged(event(step, 900f))
+        assertEquals(41L, Store.readSnapshots(app).last()[2])
+        c.destroy()
+        // Clearing keeps the number, and readings from older versions still work.
+        assertTrue(Store.readSnapshots(app).last()[3] >= 0L) // and how long the phone has been on
+        Store.addSnapshot(app, System.currentTimeMillis() + 5000, 950, 41, 777)
+        Store.clearUpTo(app, System.currentTimeMillis() + 1000)
+        assertEquals(listOf(950L, 41L, 777L), Store.readSnapshots(app).single().drop(1))
+        app.getSharedPreferences("nadavara_native", Context.MODE_PRIVATE).edit()
+            .putString("snaps", "1000,500;2000,650,41,99").putInt("snaps_n", 2).commit()
+        assertEquals(listOf(2, 4), Store.readSnapshots(app).map { it.size })
+    }
+
     @Test fun signalLogStaysBounded() {
         for (i in 1..6100) Store.addSignal(app, "$i,0")
         val s = Store.readSignals(app)

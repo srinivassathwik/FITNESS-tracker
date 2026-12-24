@@ -97,8 +97,12 @@ I tested the logic, screens and build on a computer. Real walking and background
 | 22 | Step accuracy: note the number on Today. Lock the phone, put it in your trouser pocket, walk and count 200 steps yourself. Open the app and wait 10 seconds | The number rises by about 200 (180 to 220 is normal for a phone) |
 | 23 | Keep Today open in your hand and walk 30 steps | The number moves by itself within about 15 seconds |
 | 24 | Longest one: a walk of 20 minutes or more with the phone locked the whole time | Every minute of the walk is counted. Before 1.1.3 such walks could be mostly lost |
+| 25 | After updating to 1.1.4 with a wrong day saved (such as 155,832) | Today shows a "Wrong step count" card. Tap **Correct it**, type your best guess or 0. The day, the chart and the averages change |
+| 26 | Restart the phone, walk 50 steps, open the app | About 50 steps are added, never thousands |
 
 If a test fails, note the phone model, Android version and what happened.
+
+**If steps still look wrong:** open Settings, Check accuracy, **Share step report** and send that file. It shows every step reading and what the app did with it. It holds only step numbers and times.
 
 ## Part 6. If counting stops in the background
 
@@ -136,7 +140,7 @@ You do not need this to use the app; it is for rebuilding or changing it.
 2. Open a terminal in the project folder (`fit`).
 3. `flutter pub get`
 4. `flutter analyze lib test` (expect "No issues found")
-5. `flutter test` (expect all tests passed, 324 of them). For the Android service: `cd android`, then `gradlew :app:testDebugUnitTest` (20 tests)
+5. `flutter test` (expect all tests passed). For the Android service: `cd android`, then `gradlew :app:testDebugUnitTest` (22 tests)
 6. `flutter build apk --release`. The APK is in `build/app/outputs/flutter-apk/app-release.apk`.
 
 Signing: the file `android/key.properties` and the key file `android/app/nadavara-release.jks` sign your app. If maven.org is slow or blocked, add a Maven mirror in `~/.gradle/init.d`.

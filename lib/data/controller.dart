@@ -117,11 +117,54 @@ class AppController extends ChangeNotifier {
   Future<bool> _takeReadings() async {
     final snaps = await tracker.readSnapshots();
     if (snaps.isEmpty) return false;
-    final result = processSnapshots(snaps, await db.lastSnapshot(), allowance: await db.stepAllowance());
+    final result = processSnapshots(snaps, await db.lastSnapshot(),
+        allowance: await db.stepAllowance(),
+        low: await db.lowSnapshot(),
+        before: await db.beforeSnapshot(),
+        addedSince: await db.stepsAddedSince(),
+        nowMs: now.millisecondsSinceEpoch);
     await db.applyStepResult(result);
-    final last = result.last;
-    if (last != null) await tracker.clearSnapshots(last.tMs);
+    if (result.last != null) await tracker.clearSnapshots(result.seenTo);
     return result.steps.isNotEmpty;
+  }
+
+  /// A saved day that no person could have walked, left by the restart mistake in
+  /// versions before 1.1.4. Null when all days look possible.
+  String? oddDay;
+
+  Future<void> _findOddDay() async {
+    oddDay = null;
+    for (final d in steps.keys.toList()..sort((a, b) => b.compareTo(a))) {
+      final n = steps[d]!;
+      // Real days this long (a marathon is about 50,000) have hours of active time.
+      if (n <= 40000 || (activeSec[d] ?? 0) >= n / 5) continue;
+      if (await db.getKv('odd_ok_$d') != null) continue;
+      oddDay = d;
+      return;
+    }
+  }
+
+  /// Saves the right number for a day that was counted wrongly.
+  Future<void> correctDay(String date, int right) async {
+    if (right < 0 || right > 100000) throw ArgumentError('0 to 100,000 steps');
+    await sync(); // first take in what is still waiting, so it is not added on top
+    await _oneAtATime(() => db.setDaySteps(date, right));
+    await sync();
+  }
+
+  /// The person says the number is right: never ask about this day again.
+  Future<void> keepDay(String date) async {
+    await db.setKv('odd_ok_$date', '1');
+    await _findOddDay();
+    notifyListeners();
+  }
+
+  /// Raw step readings as text, to find out what went wrong. Only leaves the phone if
+  /// the person shares the file.
+  Future<void> shareStepReport() async {
+    final text = 'NadavaRa step report ${dateKey(now)}\n'
+        'time,counter,start number,phone on for (ms),what the app did\n${await db.stepTrace()}\n';
+    await tracker.shareFile('nadavara-steps-${dateKey(now)}.csv', text);
   }
 
   bool _liveBusy = false;
@@ -158,6 +201,7 @@ class AppController extends ChangeNotifier {
       }
       trackingOn = on;
       await _reload();
+      await _findOddDay();
       await _refreshSense();
       await _refreshSuggestions();
       loadError = null;
@@ -316,11 +360,12 @@ class AppController extends ChangeNotifier {
         await _loadPerms();
       }
       // First reading becomes the starting point.
-      final c = await tracker.currentCounter();
+      final r = await tracker.currentReading(now.millisecondsSinceEpoch);
       await _oneAtATime(() async {
-        await db.clearLastSnapshot();
-        if (c != null) {
-          await db.applyStepResult(StepLogResult({}, {}, Snapshot(now.millisecondsSinceEpoch, c)));
+        // Readings left from before the switch was off must not become the start.
+        await Future.wait([db.clearLastSnapshot(), tracker.clearSnapshots(now.millisecondsSinceEpoch)]);
+        if (r != null) {
+          await db.applyStepResult(StepLogResult({}, {}, r));
         }
       });
       await tracker.startTracking();
@@ -420,6 +465,7 @@ class AppController extends ChangeNotifier {
     });
     suggestions = [];
     usageAlert = null;
+    oddDay = null;
     usageLimit = defaultUsageLimit;
     sense = {'sleep': true, 'screen': true, 'motion': false, 'light': false, 'gps': true};
     profile = null;

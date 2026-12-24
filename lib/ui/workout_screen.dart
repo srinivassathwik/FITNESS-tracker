@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/controller.dart';
 import '../data/db.dart';
 import '../domain/health.dart';
+import '../domain/step_log.dart';
 import '../domain/workout.dart';
 import '../platform/tracker.dart';
 import 'common.dart';
@@ -137,6 +138,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     var steps = 0;
     final end = await c.tracker.currentCounter();
     if (end != null && startCounter != null && end >= startCounter!) steps = end - startCounter!;
+    final most = (maxStepsPerSecond * dur).floor(); // no one is faster: a sensor hiccup
+    if (steps > most) steps = most;
     final prof = c.profile;
     // Without GPS the distance comes from steps, which makes no sense on a bicycle.
     final distanceM = useGps

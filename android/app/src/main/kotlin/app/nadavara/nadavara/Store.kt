@@ -21,11 +21,11 @@ object Store {
      * is full is it trimmed, and then by a tenth at once, so that is rare.
      */
     @Synchronized
-    fun addSnapshot(c: Context, tMs: Long, counter: Long) {
+    fun addSnapshot(c: Context, tMs: Long, counter: Long, boot: Int = -1, upMs: Long = -1) {
         val prefs = p(c)
         val old = prefs.getString("snaps", "") ?: ""
         val n = if (old.isEmpty()) 0 else prefs.getInt("snaps_n", old.count { it == ';' } + 1)
-        val entry = "$tMs,$counter"
+        val entry = if (upMs >= 0) "$tMs,$counter,$boot,$upMs" else "$tMs,$counter"
         val text: String
         val count: Int
         if (n + 1 > MAX_SNAPSHOTS) {
@@ -45,10 +45,9 @@ object Store {
         if (s.isEmpty()) return emptyList()
         return s.split(";").mapNotNull {
             val a = it.split(",")
-            if (a.size != 2) null else {
-                val t = a[0].toLongOrNull()
-                val v = a[1].toLongOrNull()
-                if (t == null || v == null) null else longArrayOf(t, v)
+            if (a.size != 2 && a.size != 4) null else { // 2 in readings from before 1.1.4
+                val n = a.map { x -> x.toLongOrNull() }
+                if (n.any { x -> x == null }) null else LongArray(n.size) { i -> n[i]!! }
             }
         }
     }
@@ -58,7 +57,7 @@ object Store {
     fun clearUpTo(c: Context, tMs: Long) {
         val keep = readSnapshots(c).filter { it[0] > tMs }
         p(c).edit()
-            .putString("snaps", keep.joinToString(";") { "${it[0]},${it[1]}" })
+            .putString("snaps", keep.joinToString(";") { it.joinToString(",") })
             .putInt("snaps_n", keep.size)
             .apply()
     }

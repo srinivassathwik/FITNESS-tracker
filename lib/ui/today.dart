@@ -73,6 +73,10 @@ class TodayScreen extends StatelessWidget {
                   onAction: c.sync),
               const SizedBox(height: 14),
             ],
+            if (c.oddDay case final d?) ...[
+              Appear(key: ValueKey('odd $d'), child: _OddDayCard(c: c, date: d)),
+              const SizedBox(height: 14),
+            ],
             _TrackingCard(c: c),
             const SizedBox(height: 14),
             if (c.usageAlert case final a?) ...[
@@ -134,6 +138,96 @@ class _UsageAlertCard extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// Offers to correct a day with an impossible number of steps.
+class _OddDayCard extends StatelessWidget {
+  const _OddDayCard({required this.c, required this.date});
+  final AppController c;
+  final String date;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final day = prettyDate(parseDateKey(date));
+    return AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(Icons.error_outline, color: p.warn),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text('Wrong step count on $day',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: p.text)),
+          ),
+        ]),
+        const SizedBox(height: 6),
+        Text('${fmtInt(c.steps[date] ?? 0)} steps ${(c.steps[date] ?? 0) > 100000 ? 'is not possible' : 'looks too high'}. An older version of the app could count wrongly. '
+            'This is fixed now, and you can correct that day.',
+            style: TextStyle(color: p.muted, height: 1.4)),
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, children: [
+          FilledButton(
+            onPressed: () => showDialog<void>(context: context, builder: (_) => _CorrectDay(c: c, date: date, day: day)),
+            child: const Text('Correct it'),
+          ),
+          TextButton(onPressed: () => c.keepDay(date), child: const Text('Keep this number')),
+        ]),
+      ]),
+    );
+  }
+}
+
+class _CorrectDay extends StatefulWidget {
+  const _CorrectDay({required this.c, required this.date, required this.day});
+  final AppController c;
+  final String date, day;
+  @override
+  State<_CorrectDay> createState() => _CorrectDayState();
+}
+
+class _CorrectDayState extends State<_CorrectDay> {
+  final _n = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _n.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final v = int.tryParse(_n.text.trim().replaceAll(',', ''));
+    if (v == null || v < 0 || v > 100000) {
+      setState(() => _error = 'Enter a number from 0 to 100,000.');
+      return;
+    }
+    await widget.c.correctDay(widget.date, v);
+    if (mounted) Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        backgroundColor: Pal.of(context).surface,
+        title: Text('Steps on ${widget.day}'),
+        content: TextField(
+          controller: _n,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          onChanged: (_) {
+            if (_error != null) setState(() => _error = null);
+          },
+          onSubmitted: (_) => _save(),
+          decoration: InputDecoration(
+              labelText: 'Right number of steps',
+              helperText: 'Not sure? Enter your best guess, or 0.',
+              helperMaxLines: 2,
+              errorText: _error),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(onPressed: _save, child: const Text('Save steps')),
+        ],
+      );
 }
 
 class _TrackingCard extends StatefulWidget {

@@ -36,6 +36,9 @@ abstract class Tracker {
   Future<List<Snapshot>> readSnapshots();
   Future<void> clearSnapshots(int upToMs);
   Future<int?> currentCounter();
+
+  /// The counter right now as a complete reading, dated [nowMs].
+  Future<Snapshot?> currentReading(int nowMs);
   Future<void> openAppSettings();
   Future<bool> batteryUnrestricted();
   Future<void> requestBatteryUnrestricted();
@@ -100,11 +103,25 @@ class AndroidTracker implements Tracker {
     final raw = await _call<List<Object?>>('readSnapshots', null, <Object?>[]);
     final out = <Snapshot>[];
     for (final e in raw) {
-      if (e is List && e.length == 2 && e[0] is num && e[1] is num) {
-        out.add(Snapshot((e[0] as num).toInt(), (e[1] as num).toInt()));
+      if (e is List && e.length >= 2 && e[0] is num && e[1] is num) {
+        out.add(_reading(e));
       }
     }
     return out;
+  }
+
+  /// [time, counter] or, since 1.1.4, [time, counter, start number, switched-on ms].
+  static Snapshot _reading(List<Object?> e) {
+    int? at(int i) => e.length > i && e[i] is num && (e[i] as num) >= 0 ? (e[i] as num).toInt() : null;
+    return Snapshot(at(0) ?? 0, at(1) ?? -1, at(2), at(3));
+  }
+
+  @override
+  Future<Snapshot?> currentReading(int nowMs) async {
+    final c = await currentCounter();
+    if (c == null) return null;
+    final p = await _call<List<Object?>>('phoneRun', null, <Object?>[]);
+    return _reading([nowMs, c, ...p]);
   }
 
   @override
@@ -241,6 +258,11 @@ class FakeTracker implements Tracker {
       snaps = snaps.where((s) => s.tMs > upToMs).toList();
   @override
   Future<int?> currentCounter() async => counter;
+  @override
+  Future<Snapshot?> currentReading(int nowMs) async {
+    final c = await currentCounter();
+    return c == null ? null : Snapshot(nowMs, c);
+  }
   @override
   Future<void> openAppSettings() async => openSettingsCalls++;
   @override

@@ -115,13 +115,19 @@ class MainActivity : FlutterActivity() {
                             "gps" to packageManager.hasSystemFeature(PackageManager.FEATURE_LOCATION_GPS))))
                 }
                 "readSnapshots" -> StepService.fresh(this) {
-                    result.success(Store.readSnapshots(this).map { listOf(it[0], it[1]) })
+                    result.success(Store.readSnapshots(this).map { it.toList() })
                 }
                 "clearSnapshots" -> {
                     Store.clearUpTo(this, (call.argument<Number>("upToMs") ?: 0).toLong())
                     result.success(true)
                 }
-                "currentCounter" -> readCounterOnce(result)
+                // A running service may hold steps that were not handed over yet: ask it first.
+                "currentCounter" -> StepService.fresh(this) {
+                    val n = StepService.latestNumber()
+                    if (n != null) result.success(n) else readCounterOnce(result)
+                }
+                "phoneRun" -> result.success(
+                    listOf(StepService.bootNumber(this).toLong(), android.os.SystemClock.elapsedRealtime()))
                 "openAppSettings" -> {
                     startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         Uri.parse("package:$packageName")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -227,7 +233,7 @@ class MainActivity : FlutterActivity() {
         var done = false
         val l = object : SensorEventListener {
             override fun onSensorChanged(e: SensorEvent) {
-                if (done) return
+                if (done || e.values[0] <= 0f) return // 0 is not a real number yet, wait for the next
                 done = true; sm.unregisterListener(this); result.success(e.values[0].toLong())
             }
             override fun onAccuracyChanged(s: Sensor?, a: Int) {}

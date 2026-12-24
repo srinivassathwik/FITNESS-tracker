@@ -9,6 +9,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -20,6 +21,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
 
 /**
  * Keeps the phone's built-in step counter readings saved while tracking is on.
@@ -32,7 +34,9 @@ class StepService : Service(), SensorEventListener2 {
     private var latest: Long = -1
     private var latestAt = 0L   // when that reading really happened
     private var lastSaved = -1L // newest reading already in the store
+    private var latestUp = 0L   // the same moment as time since the phone was switched on
     private var lastWrite = 0L
+    private var lastWriteUp = -1L
     private val waiters = mutableListOf<() -> Unit>() // screens waiting for an up-to-date number
     private val handler = Handler(Looper.getMainLooper())
 
@@ -88,9 +92,12 @@ class StepService : Service(), SensorEventListener2 {
             startInForeground()
         } catch (_: Exception) {
             // Android refused (for example the activity permission was taken back, or a
-            // background start was blocked). Turn the switch off so the app shows the
-            // truth and asks again, instead of crashing.
-            Store.setTrackingOn(this, false)
+            // background start was blocked). Without the permission the switch goes off, so
+            // the app shows the truth and asks again. Otherwise it stays on and counting is
+            // started again the next time the app opens.
+            val allowed = Build.VERSION.SDK_INT < 29 ||
+                checkSelfPermission(android.Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED
+            if (!allowed) Store.setTrackingOn(this, false)
             stopSelf()
             return START_NOT_STICKY
         }
@@ -150,9 +157,16 @@ class StepService : Service(), SensorEventListener2 {
             Sensor.TYPE_ACCELEROMETER -> { onAccel(e); return }
             Sensor.TYPE_LIGHT -> { onLight(e); return }
         }
-        latest = e.values[0].toLong()
+        val v = e.values[0].toLong()
+        // Some phones report 0 for a moment before the real number. Zero steps since the
+        // phone started tells us nothing anyway, so it is never used.
+        if (v <= 0L) return
+        latest = v
         latestAt = realTimeOf(e)
-        if (latestAt - lastWrite >= 60_000L) writeSnapshot(latestAt)
+        latestUp = SystemClock.elapsedRealtime() - (System.currentTimeMillis() - latestAt)
+        if (latestUp <= lastWriteUp || latestUp < 0L) latestUp = SystemClock.elapsedRealtime()
+        // Measured on the phone's own running time, so changing the clock cannot stop it.
+        if (lastWriteUp < 0L || latestUp - lastWriteUp >= 60_000L) writeSnapshot(latestAt, latestUp)
     }
 
     /** Event time, or now when a phone reports a time that cannot be right. */
@@ -169,7 +183,8 @@ class StepService : Service(), SensorEventListener2 {
     override fun onFlushCompleted(s: Sensor?) {
         if (s?.type != Sensor.TYPE_STEP_COUNTER) return
         val now = System.currentTimeMillis()
-        if (latest != lastSaved || now - lastWrite >= 4 * 60_000L) writeSnapshot(now)
+        val up = SystemClock.elapsedRealtime()
+        if (latest != lastSaved || up - lastWriteUp >= 4 * 60_000L) writeSnapshot(now, up)
         answerWaiters()
     }
 
@@ -187,17 +202,18 @@ class StepService : Service(), SensorEventListener2 {
     }
 
     private fun saveIfNew() {
-        if (latest >= 0 && latest != lastSaved) writeSnapshot(latestAt)
+        if (latest >= 0 && latest != lastSaved) writeSnapshot(latestAt, latestUp)
     }
 
     override fun onAccuracyChanged(s: Sensor?, a: Int) {}
 
-    /** Saves the newest reading with the time [now] at which it was true. */
-    private fun writeSnapshot(now: Long) {
+    /** Saves the newest reading with the moment at which it was true, on both clocks. */
+    private fun writeSnapshot(now: Long, up: Long) {
         if (latest < 0 || discard) return
         lastWrite = now
+        lastWriteUp = up
         lastSaved = latest
-        Store.addSnapshot(this, now, latest)
+        Store.addSnapshot(this, now, latest, bootNumber(this), up)
         if (lastLogged >= 0 && latest > lastLogged && watching) {
             Store.addSignal(this, "$now,P,${latest - lastLogged}")
         }
@@ -368,6 +384,13 @@ class StepService : Service(), SensorEventListener2 {
 
         /** Set by "delete all my data": a service that is still shutting down must not write again. */
         @Volatile var discard = false
+
+        /** Newest number the running service knows, or null. */
+        fun latestNumber(): Long? = instance?.latest?.takeIf { it > 0L }
+
+        /** Android's start number. It also rises when only Android itself restarts. */
+        fun bootNumber(c: Context): Int =
+            try { Settings.Global.getInt(c.contentResolver, Settings.Global.BOOT_COUNT, -1) } catch (_: Exception) { -1 }
 
         /** The running service, if any. Only used on the main thread. */
         private var instance: StepService? = null

@@ -7,7 +7,7 @@ Every statement here must stay true to the app. tests check the permission claim
 """
 
 NAME = 'NadavaRa'
-VERSION = '1.1.3'
+VERSION = '1.1.4'
 TAGLINE = 'Free offline step counter with a built-in health coach for Android'
 SHORT = ('NadavaRa is a free Android step counter, activity tracker and offline diet and fitness coach. '
          'It has no internet permission, no account and no ads, so your data stays on your phone.')
@@ -54,6 +54,8 @@ FAQ = [
      'It uses the step-counter chip built into your phone, which counts using very little power. The app reads that count every few minutes, and every few seconds while the Today screen is open, turns it into daily totals, and estimates distance from your height or measured stride. Calories are estimated from your weight and active minutes.'),
     ('How accurate is the step count?',
      'About as accurate as your phone\'s own step sensor. No phone counts perfectly: where you carry it, how you walk and the phone model all matter. Most phones wait for about ten steps in a row before they count, so the number can move in small jumps. For the best count keep the phone in a pocket and allow the app to run in the background. Steps are not counted while the phone is lying on a table. The accuracy check in Settings lets you walk a short distance and tune your stride length.'),
+    ('Why did NadavaRa once show a huge number of steps, like 150,000?',
+     'The step chip in a phone holds every step since the phone was switched on. Up to version 1.1.3 a brief hiccup in that number could be mistaken for a phone restart, and all of those steps were added at once. Version 1.1.4 checks for a real restart and ignores hiccups. If a wrong day is already saved, the Today screen offers to correct it.'),
     ('Does NadavaRa drain the battery?',
      'It is designed to use very little. It relies on the phone\'s low-power step chip and saves readings in batches. Optional sensors (motion and light) are off by default, and the Sensors and battery screen shows an estimate of what each one uses so you can switch off any you do not need. A warning appears on the Today screen when they pass a daily limit you choose.'),
     ('How does sleep detection work?',

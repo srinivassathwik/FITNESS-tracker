@@ -411,6 +411,17 @@ class _CalibrateScreenState extends State<CalibrateScreen> {
             ]),
           ),
         ],
+        const SizedBox(height: 12),
+        AppCard(
+          padding: EdgeInsets.zero,
+          child: ListTile(
+            leading: const Icon(Icons.fact_check_outlined),
+            title: const Text('Share step report'),
+            subtitle: const Text('Steps look wrong? This file shows how they were counted. It holds only step numbers and times.'),
+            trailing: const Icon(Icons.ios_share),
+            onTap: c.shareStepReport,
+          ),
+        ),
       ]),
     );
   }
